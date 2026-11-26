@@ -1,0 +1,10 @@
+Put the family picture in this folder and name it:  family.jpg
+
+Best results:
+- A landscape (wide) photo works best, but any shape is fine.
+- About 1600-2400 px wide is plenty (smaller = faster to load).
+- Faces well lit — the photo is first "drawn" in glowing characters,
+  so a bright, clear picture turns into the nicest glyph mosaic.
+
+If your file has another name or type (e.g. family.png), change the
+"photo:" line near the top of content.js to match.

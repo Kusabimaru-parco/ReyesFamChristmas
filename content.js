@@ -47,13 +47,13 @@ window.GIFT = {
       id: "lights", gesture: "victory", label: "Lights",
       hint: "Make a peace sign to hang the lights",
       title: "MEMORIES",
-      line: "Every light on this tree is a memory with you: the laughter, the long dinners, the stories.",
+      line: "Every light on this tree is a memory with you: Sunday Churches, Dinners, Adventures. I really enjoy being part of this family",
     },
     {
       id: "snow", gesture: "thumb", label: "Snow",
       hint: "Give a thumbs up to let it snow",
       title: "LET IT SNOW",
-      line: "However cold it gets outside, your home is always warm.",
+      line: "However cold it gets outside, you guys are home",
     },
     {
       id: "gifts", gesture: "two_open", label: "Gifts",
@@ -73,23 +73,36 @@ window.GIFT = {
   members: [
     {
       name: "Maritess Reyes", role: "Mother", color: "#e8566c", ribbon: "#f6d38b",
-      line: "Thank you for the warmest welcome, and for making everyone feel at home.",
+      line: "You are a very strong mother. Thank you for the warmest welcome tita! ",
     },
     {
       name: "Ritchie Reyes", role: "Father", color: "#3f6fd8", ribbon: "#f6d38b",
-      line: "Thank you for your trust, your kindness, and your quiet strength.",
+      line: "Thank you for your trust and kindness And you keep rocking tito Chie Galing galing!",
     },
     {
-      name: "Charla Reyes", role: "Twin · my future wife", color: "#b98cff", ribbon: "#ffffff",
-      line: "Thank you for loving me, and for sharing this beautiful family with me.",
+      name: "Charla Reyes", role: "Twin · My best friend and **tu** ***e", color: "#b98cff", ribbon: "#ffffff",
+      line: "Thank you talaga Charl! Gift ka talaga ni God sakin!",
     },
     {
       name: "Chelsea Reyes", role: "Twin", color: "#b98cff", ribbon: "#f6d38b",
-      line: "Thank you for the laughter, and for always having your sister's back, and mine.",
+      line: "Thank you Chelsea! Kahit di man tayo lagi nag daldalan, just know that I appreciate you! ",
     },
     {
-      name: "Aliana Reyes", role: "The youngest · Tenten", color: "#4fd1a1", ribbon: "#ff8fb1",
-      line: "Thank you for the endless energy and the sweetest smiles, Tenten.",
+      name: "Alaina Reyes", role: "The youngest · Tenten", color: "#4fd1a1", ribbon: "#ff8fb1",
+      line: "10 out of 10 mga luto mo Tenten! Keep it up!",
+    },
+  ],
+
+  // The dogs get their own little gifts (smaller boxes at the front of the tree),
+  // revealed after the family. Remove an entry to remove that gift.
+  pets: [
+    {
+      name: "Cashew", role: "🐾 Good dog", color: "#e0a96d", ribbon: "#e8566c",
+      line: "A little something for you too, Cashew. Merry Christmas little one!",
+    },
+    {
+      name: "Cassie", role: "🐾 Good dog", color: "#ff8fb1", ribbon: "#ffffff",
+      line: "And one for you, Cassie. Merry Christmas little big one!",
     },
   ],
 

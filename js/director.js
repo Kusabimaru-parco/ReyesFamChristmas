@@ -61,11 +61,30 @@ const Director = (() => {
     await run.wait(readMs(ch.line));
   }
 
+  // The tree builds itself while tree.progress runs 0 → 1 (all stages in world.js):
+  // seed → stem of light → branches unfold → needles decode → ornaments → garland → shimmer.
+  // The full build (the Tree chapter) also flies the camera along (tree.cine); the quick
+  // build, used when another chapter comes first, keeps the camera still.
+  const BUILD_MS = 9000;
   async function growTree(run, quick) {
-    Tween.to(World.seed, { alpha: 0 }, 900);
+    Tween.to(World.seed, { alpha: 0 }, quick ? 600 : 1100);
     if (World.floor.reveal < 1) Tween.to(World.floor, { reveal: 1 }, 1400, U.ease.out);
-    Sound.whoosh(quick ? 1 : 1.8);
-    await run.step(Tween.to(World.tree, { progress: 1 }, quick ? 1800 : 4400, U.ease.inOut));
+    World.tree.cine = quick ? 0 : 1;
+    const B = World.build, cue = (p, fn) => Timers.after(BUILD_MS * p, () => { if (run.ok()) fn(); });
+    if (quick) Sound.whoosh(1);
+    else {
+      Sound.whoosh(1.7);                             // the seed bursts and a stem of light shoots up
+      cue(B.stem[1], () => Sound.chime());           // it reaches the top
+      cue(B.tier(2), () => Sound.whoosh(3.2));       // the branches unfold, tier by tier
+      cue(B.orn[0], () => Sound.arp());              // ornaments pop on
+      cue(B.shimmer[0], () => Sound.sparkle());      // a shimmer runs up the tree
+    }
+    try {
+      await run.step(Tween.to(World.tree, { progress: 1 }, quick ? 1800 : BUILD_MS, U.ease.linear));
+    } finally {
+      World.tree.cine = 0;
+    }
+    World.flash();
     Sound.sparkle();
   }
 
@@ -123,7 +142,7 @@ const Director = (() => {
       await run.wait(800);
       if (ch.line) Say.caption(ch.line);
       await run.wait(2800);
-      const M = C.members || [];
+      const M = [...(C.members || []), ...(C.pets || [])]; // family first, then the dogs' little gifts
       for (let i = 0; i < M.length; i++) {
         const m = M[i];
         clearText();
@@ -169,10 +188,15 @@ const Director = (() => {
       Titles.show(F.title || 'THANK YOU', { y: L.titleY, maxH: 0.085 });
       await run.wait(1400);
       Say.family(F.family || C.family, L.famTop);
-      await run.wait(1600);
+      // the glyph picture keeps building up (coarse → sharp, gold → colour) …
+      await run.wait(400);
+      Sound.arp();
+      await run.wait(2700);
+      // … then a scan line wipes down and the real photo appears behind it
       Say.photo(L);
-      Tween.to(World.mosaic, { alpha: 0 }, 2600, U.ease.inOut);
-      await run.wait(2000);
+      World.mosaic.reveal();
+      Sound.sparkle();
+      await run.wait(2400);
       Say.signature(F.signature || `— from ${C.from}`, L.sigTop);
       Sound.chime();
       await run.wait(2800);
@@ -366,7 +390,7 @@ const Director = (() => {
 
   async function init() {
     buildUI();
-    World.init(C.members, SET);
+    World.init(C.members, SET, C.pets);
     Hands.setAccept(acceptMs);
     Hands.onGesture(onGesture);
     await loadPhoto();
@@ -412,14 +436,10 @@ const Director = (() => {
     updateUI();
   }
 
-  // for testing: open the page with ?scene=lights (or tree, star, snow, gifts, heart, secret)
-  // to skip straight to a chapter with everything before it already in place
-  function jumpTo(id) {
-    if (S.mode === 'intro') begin(false);
-    const idx = id === 'secret' ? C.chapters.length : C.chapters.findIndex((c) => c.id === id);
-    if (idx < 0) return;
-    Tween.to(World.seed, { alpha: 0 }, 1);
-    Tween.to(World.floor, { reveal: 1, alpha: 1 }, 1);
+  // put the world in the state it has after the first `idx` chapters
+  function prepare(idx, instant) {
+    if (instant) { World.seed.alpha = 0; World.floor.reveal = 1; World.floor.alpha = 1; }
+    else { Tween.to(World.seed, { alpha: 0 }, 1); Tween.to(World.floor, { reveal: 1, alpha: 1 }, 1); }
     World.tree.progress = 1;
     for (let i = 0; i < idx; i++) {
       const c = C.chapters[i].id;
@@ -430,7 +450,32 @@ const Director = (() => {
       if (c === 'snow') { World.snow.amount = 1; World.snow.accum = 0.5; }
       if (c === 'gifts') World.gifts.list.forEach((g) => { g.shown = true; g.drop = 1; });
     }
+  }
+
+  // for testing: open the page with ?scene=lights (or tree, star, snow, gifts, heart, secret)
+  // to skip straight to a chapter with everything before it already in place
+  function jumpTo(id) {
+    if (S.mode === 'intro') begin(false);
+    const idx = id === 'secret' ? C.chapters.length : C.chapters.findIndex((c) => c.id === id);
+    if (idx < 0) return;
+    prepare(idx);
+    if (id === 'tree') { World.tree.progress = 0; World.seed.alpha = 1; } // ?scene=tree plays the whole build
     trigger(id);
+  }
+
+  // for testing: ?build=0.4 freezes the tree-building animation at 40 %, camera move included
+  function previewBuild(p) {
+    if (S.mode === 'intro') begin(false);
+    Tween.killAll();
+    prepare(0, true);
+    p = U.clamp(p);
+    World.seed.alpha = U.clamp(1 - p / 0.12);
+    World.tree.progress = p;
+    World.tree.cine = 1;
+    S.busy = true;
+    updateUI();
+    Titles.clear();                       // no fades: the frame is ready at once
+    $('start').style.display = 'none';
   }
 
   function relayout() {
@@ -443,7 +488,7 @@ const Director = (() => {
   }
 
   return {
-    S, SET, EMOJI, init, begin, next, trigger, playIndex, reset, relayout, toast, jumpTo,
+    S, SET, EMOJI, init, begin, next, trigger, playIndex, reset, relayout, toast, jumpTo, previewBuild,
     get mode() { return S.mode; },
   };
 })();

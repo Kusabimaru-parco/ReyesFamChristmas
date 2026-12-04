@@ -100,7 +100,8 @@
   Director.init().then(() => {
     const p = new URLSearchParams(location.search);
     if (p.has('debug')) dbg.classList.add('show');
-    if (p.get('scene')) Director.jumpTo(p.get('scene'));
+    if (p.has('build')) Director.previewBuild(Number(p.get('build')) || 0);
+    else if (p.get('scene')) Director.jumpTo(p.get('scene'));
   });
 
   /* ---------------- buttons ---------------- */

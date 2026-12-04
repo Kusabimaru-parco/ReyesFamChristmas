@@ -16,6 +16,7 @@ description: Edit what the Reyes Family Christmas gift says and does — titles,
 | `intro.title / line / kicker` | Start screen (glyph title + subtitle) |
 | `chapters[]` | The story, in suggested order. Each: `id`, `gesture`, `label`, `hint`, `title`, `line` |
 | `members[]` | One gift + name card each, in reveal order: `name`, `role`, `line`, `color`, `ribbon` |
+| `pets[]` | The dogs' little gifts (Cashew, Cassie), same fields, revealed after the family; they sit side by side at the front of the tree |
 | `finale` | Main message: `title` (glyph), `family` (serif), `signature` (handwriting), `line` (credits) |
 | `secret` | Hidden 🤟 message: `enabled`, `gesture`, `title`, `line` |
 | `settings` | `music`, `volume`, `holdMs`, `cardSeconds`, `autoRotate` |

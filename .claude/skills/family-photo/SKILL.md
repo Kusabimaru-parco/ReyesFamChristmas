@@ -5,7 +5,7 @@ description: Add, replace, crop, resize or optimise the Reyes family picture use
 
 # The family photo
 
-The finale (`heart` chapter) draws the photo as a glyph mosaic, then fades in the real image inside a thin gold frame, with "THANK YOU / Reyes Family" above and "— from Juric" below.
+The finale (`heart` chapter) builds the photo up in glyphs (they fly out of the heart burst, land as a coarse gold 4×4-block image, sharpen to 2×2 then full detail while colour bleeds in), then a glowing scan line wipes top→bottom and reveals the real image inside a thin gold frame (CSS clip-path on `#photo img`, kept in sync with `M_WIPE` in world.js), with "THANK YOU / Reyes Family" above and "— from Juric" below.
 
 - File: `assets/family.jpg` (path set by `photo:` in `content.js`). Missing file → a placeholder with silhouettes is generated (`placeholderPhoto()` in `js/director.js`), and the console logs `No photo at … yet`.
 - The frame takes the photo's own aspect ratio, fitted inside 86% width × ~44% height of the screen (`finaleLayout()` in `js/director.js`). Landscape group photos fit best; portrait photos work but appear smaller.

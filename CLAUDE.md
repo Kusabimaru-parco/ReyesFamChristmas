@@ -14,12 +14,12 @@ A web-page Christmas gift and thank-you from Juric to the Reyes family (his futu
 | `gift-content` | changing words, names, roles, colours, chapter order, gesture mapping, timing |
 | `family-photo` | adding or optimising `assets/family.jpg` |
 | `gesture-controls` | MediaPipe, gesture mapping and tuning, camera issues |
-| `glyph-scenes` | visuals, renderer, new effects or chapters, cinematic timelines, performance |
+| `glyph-scenes` | visuals, renderer, the tree and how it builds, new effects or chapters, cinematic timelines, performance |
 | `gift-music` | the code-generated music box and sound effects |
 | `preview-and-test` | server, `?scene=` jumps, headless screenshots, the test checklist |
 | `share-gift` | hosting over https, privacy, delivery-day checklist |
 
 ## Quick commands
-- Preview: `node tools/serve.js` → http://localhost:5173 (`?scene=heart`, `?debug`)
-- Screenshots: `node tools/shot.js all` (or `<scene> [ms] [WxH] [outDir]`)
+- Preview: `node tools/serve.js` → http://localhost:5173 (`?scene=heart`, `?build=0.4` freezes the tree build at 40 %, `?debug`)
+- Screenshots: `node tools/shot.js all` (or `<scene> [ms] [WxH] [outDir]`, or `build=0.4 3000` for a build frame)
 - Syntax check: `for f in content.js js/*.js tools/*.js; do node --check "$f"; done`

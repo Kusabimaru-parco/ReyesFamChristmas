@@ -12,6 +12,8 @@ const World = (() => {
   const IDX = Glyphs.IDX;
   const G = (ch) => (IDX[ch] !== undefined ? IDX[ch] : IDX['*']);
   const DENSE = [...'.:-=+*x%#&@'].map(G);
+  const NEEDLE = [...".,:;'^^*+*^"].map(G); // needles, dim → bright
+  const ROUND = [...'.:coO0@'].map(G);      // baubles, dim → bright
   const CODE = [...'{}[]()<>/\\|;=+-*#01'].map(G);
   const PHOTO = [...' .,:;-~=+*xo%#&8@$'].map(G);
   const HEARTG = [...'*+o%&@'].map(G);
@@ -21,8 +23,9 @@ const World = (() => {
   const TREE_H = 3.6;
   const HOME = { dist: 9.2, ty: 1.75, pitch: 0.15, cyF: 0.565 };
   const GIFT_VIEW = { dist: 6.6, ty: 0.75, pitch: 0.3, cyF: 0.44 };
+  const PET_VIEW = { dist: 6.2, ty: 0.4, pitch: 0.28, cyF: 0.5 }; // a little closer for the small pet gifts
 
-  const cam = Object.assign({ yaw: 0.5, auto: true, autoSpeed: 0.12, focusYaw: null, handYaw: 0, f: 800, cx: 0, cy: 0, cY: 1, sY: 0, cP: 1, sP: 0 }, HOME);
+  const cam = Object.assign({ yaw: 0.5, auto: true, autoSpeed: 0.12, focusYaw: null, handYaw: 0, f: 800, cx: 0, cy: 0, lift: 0, cY: 1, sY: 0, cP: 1, sP: 0 }, HOME);
   const settings = { autoRotate: true };
   const hand = { vis: false, x: 0.5, y: 0.5 };
   let W = 1, H = 1, time = 0, RD = null;
@@ -53,7 +56,10 @@ const World = (() => {
   }
   const fog = (depth) => clamp(1.3 - (depth - cam.dist + 1.8) * 0.16, 0.3, 1.15);
 
-  /* ---------- tree shape ---------- */
+  /* ---------- tree shape ----------
+     7 tiers (whorls of branches), bottom to top. Each tier is a skirt of branches
+     from its top (y1) down to its rim (y0); tiers overlap, so each top hides under
+     the next one. radiusAt() is the outline the light strands follow.          */
   const TIERS = [];
   {
     const n = 7, base = 0.42;
@@ -73,67 +79,201 @@ const World = (() => {
   // light strands spiral around the tree
   const STRANDS = 3, TURNS = 4.2, SY0 = 0.5, SY1 = TREE_H - 0.3;
 
-  const tree = { pts: [], progress: 0, alpha: 1, glow: 0 };
+  /* ---------- the build ----------
+     Every stage is a function of tree.progress (0 → 1), so the build can play at any
+     speed, be frozen for a screenshot (?build=0.4) or skipped (progress = 1).
+       seed pulls in → bark rises → a stem of light shoots to the top → each tier's
+       branches unfold as glowing strokes, needles flicker in as code behind them →
+       ornaments pop on → gold garlands are strung round → a shimmer runs up.     */
+  const B = {
+    trunk: [0.02, 0.08],             // bark rises out of the seed
+    stem: [0.035, 0.19],             // the stem of light: starts, reaches the top
+    tier: (t) => 0.13 + t * 0.055,   // tier t starts to unfold (bottom tier first)
+    spread: 0.05,                    // a tier's branches start one after another, round the trunk
+    limb: 0.085,                     // how long a branch takes to reach full length
+    decode: 0.035,                   // new needles flicker as code before they settle
+    orn: [0.6, 0.84],                // ornaments pop on, bottom to top
+    garland: (t) => 0.6 + t * 0.042, // tier t's bead garland is strung round
+    gDur: 0.075,
+    shimmer: [0.86, 1],              // a wave of light runs up the finished tree
+  };
+  // height the branches have reached (the light strands never float where there are none yet)
+  const frontY = (p) => (p >= 1 ? 99 : TREE_H * clamp((p - B.tier(0)) / 0.45) + 0.25);
+  // where the shimmer wave is (in tree heights), or -9 when it isn't running
+  const shimAt = (p) => (p > B.shimmer[0] && p < 1 ? ((p - B.shimmer[0]) / (B.shimmer[1] - B.shimmer[0])) * 1.35 - 0.15 : -9);
+  const shimW = (y, s) => { const d = (y / TREE_H - s) / 0.075; return Math.exp(-d * d); };
+
+  // a point on one branch of tier T: v = 0 at the trunk … 1 at the tip, u = -1 … 1 across it.
+  // Branches are wide near the trunk and pointed at the tip, arched (their sides hang lower)
+  // and drooping at the end, so the rim of every tier is a fringe of separate branches.
+  const FP = [0, 0, 0, 0];
+  function fanPoint(T, th, half, u, v, L, droop) {
+    const h = T.y1 - T.y0;
+    const w = v < 0.78 ? lerp(1.1, 0.82, v / 0.78) : 0.82 * (1 - 0.78 * Math.pow((v - 0.78) / 0.22, 1.6));
+    const a = th + u * w * half;
+    const rr = T.r * L * v * (1 - 0.07 * u * u);
+    let y = T.y1 - v * h - 0.1 * u * u * v;
+    if (v > 0.55) y -= droop * Math.pow((v - 0.55) / 0.45, 2);
+    FP[0] = Math.cos(a) * rr; FP[1] = y; FP[2] = Math.sin(a) * rr; FP[3] = a;
+    return FP;
+  }
+
+  const tree = { pts: [], limbs: [], orns: [], beads: [], tips: [], progress: 0, alpha: 1, glow: 0, cine: 0 };
+  const NEW_GROWTH = [150, 228, 168]; // the light green at the branch tips
   function buildTree() {
     const P = tree.pts;
     TIERS.forEach((T, t) => {
-      const h = T.y1 - T.y0;
-      const n = Math.round(1500 * (T.r / 1.7) * (h / 0.98)) + 60;
-      const nl = Math.hypot(h, T.r);
-      for (let i = 0; i < n; i++) {
-        const v = Math.sqrt(Math.random()); // 0 = tip, 1 = rim
-        const a = Math.random() * TAU;
-        const rim = v > 0.82;
-        const wave = Math.sin(a * 11 + t * 2.1);
-        let rr = T.r * v * (rim ? 1 + 0.07 * wave : 1) * (0.9 + 0.1 * Math.random());
-        let y = T.y1 - v * h;
-        if (rim) y -= (v - 0.82) * 0.5 * (0.6 + 0.4 * wave); // branches droop at the rim
-        const col = GREENS[clamp((Math.random() * 2.2 + v * 2.4) | 0, 0, 4)];
-        const q = {
-          x: Math.cos(a) * rr, y, z: Math.sin(a) * rr,
-          nx: (Math.cos(a) * h) / nl, ny: T.r / nl, nz: (Math.sin(a) * h) / nl,
-          r: col[0], g: col[1], b: col[2],
-          ao: 0.16 + 0.84 * v * v, // shadowed under the tier above, bright at the rim
-          k: (y / TREE_H) * 0.93 + (a / TAU) * 0.05 + Math.random() * 0.015,
-          fl: Math.random(),
-          cg: Math.random() < 0.15 ? U.pick(CODE) : 0,
-          tip: rim ? (v - 0.82) / 0.18 : 0,
-          band: 0, bt: 0, tr: 0, tg: 0, tb: 0, ph: rand(0, TAU),
-        };
-        // which light strand colours this needle?
-        const st = (y - SY0) / (SY1 - SY0);
-        if (st >= 0 && st <= 1) {
-          for (let s = 0; s < STRANDS; s++) {
-            const sa = (s * TAU) / STRANDS + st * TAU * TURNS;
-            const d = Math.abs(U.wrapAngle(a - sa)) * Math.max(radiusAt(y), 0.2);
-            if (d < 0.24 && 1 - d / 0.24 > q.band) {
-              q.band = 1 - d / 0.24;
-              q.bt = st;
-              const lc = LIGHTS[(Math.floor(st * 16) + s * 2) % LIGHTS.length];
-              q.tr = lc[0]; q.tg = lc[1]; q.tb = lc[2];
+      const h = T.y1 - T.y0, nl = Math.hypot(h, T.r), top = t === TIERS.length - 1;
+      const nb = Math.max(6, Math.round(5 + 9 * (T.r / 1.94)));
+      const half = Math.PI / nb;
+      const per = Math.ceil((Math.round(1700 * (T.r / 1.7) * (h / 0.98)) + 80) / nb);
+      const rot = t * 2.4; // ≈ the golden angle, so branches of neighbouring tiers don't line up
+      for (let b = 0; b < nb; b++) {
+        const th = rot + (b / nb) * TAU + rand(-0.1, 0.1);
+        const L = rand(0.93, 1.07), droop = rand(0.07, 0.15) * (0.55 + 0.45 * (T.r / 1.94));
+        const hue = rand(-1, 1); // some branches a little bluer, some a little warmer
+        const start = B.tier(t) + (b / nb) * B.spread;
+        const limb = [];
+        for (let i = 0; i <= 14; i++) {
+          const f = fanPoint(T, th, half, 0, i / 14, L, droop);
+          limb.push(f[0] * 0.96, f[1] - 0.012, f[2] * 0.96); // the branch's centre line, just inside its needles
+        }
+        tree.limbs.push({ pts: limb, start, th, t, L, droop, half });
+        for (let i = 0; i < per; i++) {
+          const v = Math.sqrt(Math.random()), u = rand(-1, 1);
+          const f = fanPoint(T, th, half, u, v, L, droop);
+          const ca = Math.cos(f[3]), sa = Math.sin(f[3]), j = rand(-0.025, 0.025);
+          const x = f[0] + ca * j, y = f[1] + rand(-0.018, 0.018), z = f[2] + sa * j;
+          // normal: the skirt's, turned sideways across the arched branch and outwards where the tip droops
+          const dr = v > 0.55 ? (v - 0.55) * 1.1 : 0;
+          let nx = (ca * h) / nl - sa * u * 0.6 + ca * dr, ny = T.r / nl, nz = (sa * h) / nl + ca * u * 0.6 + sa * dr;
+          const nn = Math.hypot(nx, ny, nz);
+          nx /= nn; ny /= nn; nz /= nn;
+          // the direction the branch grows (outer needles are drawn as strokes along it)
+          let dx = ca * T.r * L, dy = -h - (v > 0.55 ? (droop * 2 * (v - 0.55)) / 0.2025 : 0), dz = sa * T.r * L;
+          const dn = Math.hypot(dx, dy, dz);
+          dx /= dn; dy /= dn; dz /= dn;
+          const c = GREENS[clamp((Math.random() * 1.5 + v * 2.9) | 0, 0, 4)];
+          let r = c[0] * (1 - 0.14 * hue), g = c[1] * (1 + 0.03 * hue), bl = c[2] * (1 + 0.2 * hue);
+          if (v > 0.86) {
+            const w = ((v - 0.86) / 0.14) * 0.55;
+            r = lerp(r, NEW_GROWTH[0], w); g = lerp(g, NEW_GROWTH[1], w); bl = lerp(bl, NEW_GROWTH[2], w);
+          }
+          const q = {
+            x, y, z, nx, ny, nz, dx, dy, dz, r, g, b: bl,
+            ao: (top ? 0.4 + 0.6 * v * v : 0.1 + 0.9 * v * v * v) * (1 - 0.45 * u * u), // dark under the tier above, between branches // shadowed near the trunk and between branches
+            bk: start + 0.015 + v * B.limb * 0.95 + rand(0, 0.02), // when it appears (tree.progress)
+            fl: Math.random(),
+            ci: (Math.random() * CODE.length) | 0,
+            cg: Math.random() < 0.06 ? U.pick(CODE) : 0,
+            tw: top ? v > 0.8 && Math.random() < 0.4 : v > 0.3, // drawn as a stroke along its branch
+            tip: v > 0.82 ? (v - 0.82) / 0.18 : 0,
+            band: 0, bt: 0, tr: 0, tg: 0, tb: 0, ph: rand(0, TAU),
+          };
+          // which light strand colours this needle?
+          const st = (y - SY0) / (SY1 - SY0);
+          if (st >= 0 && st <= 1) {
+            const a = f[3];
+            for (let s = 0; s < STRANDS; s++) {
+              const sa2 = (s * TAU) / STRANDS + st * TAU * TURNS;
+              const d = Math.abs(U.wrapAngle(a - sa2)) * Math.max(radiusAt(y), 0.2);
+              if (d < 0.24 && 1 - d / 0.24 > q.band) {
+                q.band = 1 - d / 0.24;
+                q.bt = st;
+                const lc = LIGHTS[(Math.floor(st * 16) + s * 2) % LIGHTS.length];
+                q.tr = lc[0]; q.tg = lc[1]; q.tb = lc[2];
+              }
             }
           }
+          if (v > 0.9 && Math.abs(u) < 0.5) tree.tips.push(P.length);
+          P.push(q);
         }
-        P.push(q);
       }
     });
-    // trunk
-    for (let i = 0; i < 260; i++) {
-      const a = Math.random() * TAU, y = Math.random() * 0.55;
-      P.push({ x: Math.cos(a) * 0.17, y, z: Math.sin(a) * 0.17, nx: Math.cos(a), ny: 0, nz: Math.sin(a), r: 120, g: 78, b: 44, ao: 0.7, k: (y / TREE_H) * 0.4, fl: Math.random(), cg: Math.random() < 0.5 ? G('|') : G('#'), tip: 0, band: 0, bt: 0, tr: 0, tg: 0, tb: 0, ph: 0 });
+    // the trunk: rough bark, flared a little at the foot
+    const BARK = [G('|'), G('|'), G('#'), G('('), G(')'), G(':')];
+    for (let i = 0; i < 320; i++) {
+      const a = Math.random() * TAU, y = Math.pow(Math.random(), 1.4) * 1.3;
+      const rr = 0.16 - 0.045 * (y / 1.3) + 0.07 * Math.max(0, 1 - y / 0.14), sh = rand(0.75, 1.1);
+      P.push({
+        x: Math.cos(a) * rr, y, z: Math.sin(a) * rr, nx: Math.cos(a), ny: 0.1, nz: Math.sin(a), dx: 0, dy: 1, dz: 0,
+        r: 122 * sh, g: 80 * sh, b: 46 * sh, ao: 0.75, bk: B.trunk[0] + (y / 1.3) * (B.trunk[1] - B.trunk[0]),
+        fl: Math.random(), ci: 0, cg: U.pick(BARK), tw: false, tip: 0, band: 0, bt: 0, tr: 0, tg: 0, tb: 0, ph: 0,
+      });
     }
+    buildOrnaments();
+    buildGarland();
+  }
+
+  // baubles, hung under the branch tips: gold, red, silver and a few rose
+  const ORN_COLS = [[255, 186, 64], [255, 186, 64], [238, 46, 58], [238, 46, 58], [212, 226, 252], [255, 118, 150]];
+  const SPH = []; // points on a unit sphere, shared by every bauble
+  for (let i = 0, n = 46; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+    SPH.push(Math.cos(a) * r, y, Math.sin(a) * r);
+  }
+  function buildOrnaments() {
+    const list = [];
+    for (const L of tree.limbs) {
+      if (L.t > 5 || Math.random() > (L.t >= 4 ? 0.45 : 0.55)) continue;
+      const f = fanPoint(TIERS[L.t], L.th, L.half, rand(-0.2, 0.2), rand(0.74, 0.9), L.L, L.droop);
+      const r = L.t < 3 ? rand(0.12, 0.14) : rand(0.095, 0.115);
+      const ca = Math.cos(f[3]), sa = Math.sin(f[3]);
+      const o = { x: f[0] + ca * 0.05, y: f[1] - 0.04 - r, z: f[2] + sa * 0.05, r, c: U.pick(ORN_COLS), ph: rand(0, TAU), bk: 0 };
+      if (list.some((p) => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < 0.58)) continue;
+      list.push(o);
+    }
+    list.sort((a, b) => a.y - b.y); // they pop on bottom to top
+    list.forEach((o, i) => { o.bk = lerp(B.orn[0], B.orn[1], i / Math.max(1, list.length - 1)) + rand(0, 0.012); });
+    tree.orns = list;
+  }
+
+  // gold bead garlands, draped in swags round tiers 0–5
+  function buildGarland() {
+    const list = [];
+    for (let t = 0; t <= 5; t++) {
+      const T = TIERS[t], h = T.y1 - T.y0;
+      const ng = Math.max(3, Math.round(2.5 + 3 * (T.r / 1.94)));
+      const gv = 0.66, sag = 0.14 + 0.1 * (T.r / 1.94), rot = t * 1.3 + 0.4;
+      for (let j = 0; j < ng; j++) {
+        const a0 = rot + (j / ng) * TAU, a1 = rot + ((j + 1) / ng) * TAU;
+        const n = Math.max(6, Math.ceil(((a1 - a0) * T.r * gv * 1.12) / 0.05));
+        for (let i = 0; i < n; i++) {
+          const s = i / n, a = lerp(a0, a1, s);
+          const y = T.y1 - gv * h - sag * Math.sin(Math.PI * s);
+          const rr = (T.r * (T.y1 - y)) / h + 0.045;
+          list.push({ i, x: Math.cos(a) * rr, y, z: Math.sin(a) * rr, nx: Math.cos(a), nz: Math.sin(a), bk: B.garland(t) + ((j + s) / ng) * B.gDur, ph: rand(0, TAU) });
+        }
+      }
+    }
+    tree.beads = list;
+  }
+
+  // a stroke glyph for a short screen-space direction (y down): - \ | /
+  function slant(dx, dy) {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ay < 0.414 * ax) return G('-');
+    if (ax < 0.25 * ay) return G('|');
+    return dx * dy > 0 ? G('\\') : G('/');
+  }
+  // the outer needles as strokes along their branch (so each tier's sides read / … \),
+  // unless the branch points at the camera
+  function twig(q) {
+    const x1 = q.dx * cam.cY - q.dz * cam.sY, z1 = q.dx * cam.sY + q.dz * cam.cY;
+    const sy = -(q.dy * cam.cP - z1 * cam.sP);
+    return x1 * x1 + sy * sy > 0.5 ? slant(x1, sy) : 0;
   }
 
   function drawTree(rd) {
     const p = tree.progress;
     if (p <= 0 || tree.alpha <= 0.01) return;
     const lp = lights.progress * lights.alpha, sa = snow.accum, glow = tree.glow;
-    const lim = p * 1.02;
+    const building = p < 1, shim = shimAt(p), tick = (time * 16) | 0;
     for (const q of tree.pts) {
-      if (q.k > lim) continue;
+      if (q.bk > p) continue;
       if (!project(q.x, q.y, q.z)) continue;
-      let lum = shade(q.nx, q.ny, q.nz) * fog(PZ) * q.ao * 1.35;
-      let r = q.r, g = q.g, b = q.b, zb = 0;
+      let lum = shade(q.nx, q.ny, q.nz) * fog(PZ) * q.ao * 1.5;
+      let r = q.r, g = q.g, b = q.b, zb = 0, gl = 0;
       if (lp > 0 && q.band > 0 && q.bt <= lights.progress) {
         const w = q.band * (0.65 + 0.35 * Math.sin(time * 2.2 + q.ph)) * lp;
         r = lerp(r, q.tr, w); g = lerp(g, q.tg, w); b = lerp(b, q.tb, w);
@@ -144,33 +284,166 @@ const World = (() => {
         const w = sa * q.tip * 0.75;
         r = lerp(r, 230, w); g = lerp(g, 240, w); b = lerp(b, 255, w);
       }
-      if (p < 1) {
-        const fresh = clamp(1 - (lim - q.k) / 0.05);
-        if (fresh > 0) {
-          r = lerp(r, 255, fresh); g = lerp(g, 246, fresh); b = lerp(b, 215, fresh);
-          lum = lerp(lum, 1.1, fresh);
+      if (building) {
+        const age = p - q.bk;
+        if (age < B.decode) { // a new needle flickers as code, then settles into green
+          const f = 1 - age / B.decode;
+          r = lerp(r, 190, f); g = lerp(g, 255, f); b = lerp(b, 215, f);
+          lum = lerp(lum, 1.25, f);
+          gl = CODE[(q.ci + tick) % CODE.length];
+        }
+        if (shim > -1) {
+          const w = shimW(q.y, shim);
+          if (w > 0.02) { r = lerp(r, 255, w * 0.7); g = lerp(g, 244, w * 0.7); b = lerp(b, 200, w * 0.7); lum *= 1 + 1.1 * w; }
         }
       }
       const k = lum * tree.alpha * (1 + glow * 0.6);
-      const gl = q.cg || DENSE[clamp(((lum * 0.8 + q.fl * 0.3) * DENSE.length) | 0, 0, DENSE.length - 1)];
+      if (!gl) gl = q.cg || (q.tw && twig(q)) || NEEDLE[clamp(((lum * 0.82 + q.fl * 0.2) * NEEDLE.length) | 0, 0, NEEDLE.length - 1)];
       rd.plot(PX, PY, PZ - zb, gl, r * k, g * k, b * k);
+    }
+    if (!building) drawTwinkles(rd);
+  }
+
+  // a few branch tips catch the light now and then
+  function drawTwinkles(rd) {
+    const T = tree.tips, P = tree.pts, A = tree.alpha;
+    if (!T.length || A < 0.05) return;
+    for (let i = 0; i < 7; i++) {
+      const c = time / 2.3 + i * 0.37, cyc = Math.floor(c), f = c - cyc;
+      const q = P[T[Math.abs(cyc * 7919 + i * 104729) % T.length]];
+      if (!q || !project(q.x, q.y, q.z)) continue;
+      const k = Math.pow(Math.sin(f * Math.PI), 3) * A;
+      if (k > 0.05) rd.plot(PX, PY, PZ - 0.05, G(k > 0.45 ? '✦' : '+'), 255 * k, 250 * k, 222 * k);
     }
   }
 
-  // the glowing ring that spirals up while the tree grows
-  function drawBuildRing(rd) {
-    const p = tree.progress;
-    if (p <= 0.002 || p >= 0.998 || tree.alpha < 0.05) return;
-    const y = p * TREE_H;
-    const R = Math.max(radiusAt(y), 0.25) + 0.32;
-    const fade = Math.min(1, p * 12) * Math.min(1, (1 - p) * 12);
-    const n = 170;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + time * 2.4;
-      const k = (0.2 + 0.8 * Math.pow(i / n, 2)) * fade;
-      if (!project(Math.cos(a) * R, y + Math.sin(a * 2 + time * 3) * 0.035, Math.sin(a) * R)) continue;
-      rd.plot(PX, PY, PZ - 0.05, G(k > 0.7 ? '=' : k > 0.4 ? '-' : '.'), 190 * k + 65 * k * k, 170 * k + 75 * k * k, 255 * k);
+  // while it builds: the stem of light, and the branches unfolding as glowing strokes
+  function drawGrowth(rd) {
+    const p = tree.progress, A = tree.alpha;
+    if (p <= 0 || p >= 1 || A < 0.05) return;
+    const sp = clamp((p - B.stem[0]) / (B.stem[1] - B.stem[0]));
+    const sf = 1 - clamp((p - 0.45) / 0.3);
+    if (sp > 0 && sf > 0) {
+      const head = TREE_H * U.ease.out(sp);
+      for (let y = 0.02; y < head; y += 0.03) {
+        if (!project(0, y, 0)) continue;
+        const k = (0.3 + 0.7 * Math.pow(y / head, 4)) * sf * A;
+        rd.plot(PX, PY, PZ + 0.03, G('|'), 255 * k, 226 * k, 160 * k);
+      }
+      if (sp < 1 && project(0, head, 0)) {
+        rd.plot(PX, PY, PZ - 0.1, G('✦'), 255 * A, 250 * A, 225 * A);
+        for (let i = 0; i < 6; i++) { // sparks fly off the rising tip
+          const a = i * 1.047 + time * 7, d = (0.5 + 0.5 * Math.sin(time * 13 + i * 2.1)) * 0.22;
+          if (project(Math.cos(a) * d, head - d * 0.8, Math.sin(a) * d)) rd.plot(PX, PY, PZ - 0.1, G(i % 2 ? '*' : '·'), 255 * A, 220 * A, 150 * A);
+        }
+      }
+      const ring = clamp((p - B.stem[1]) / 0.06); // it reaches the top: a ring of light
+      if (ring > 0 && ring < 1 && project(0, TREE_H, 0)) {
+        const R = (0.15 + 0.85 * U.ease.out(ring)) * 0.7 * PS, k = (1 - ring) * A;
+        for (let i = 0; i < 28; i++) {
+          const a = (i / 28) * TAU;
+          rd.plot(PX + Math.cos(a) * R, PY + Math.sin(a) * R * 0.45, PZ - 0.1, G('·'), 255 * k, 236 * k, 180 * k);
+        }
+      }
     }
+    for (const L of tree.limbs) {
+      const age = p - L.start;
+      if (age <= 0) continue;
+      const fade = 1 - clamp((age - B.limb) / 0.08);
+      if (fade <= 0) continue;
+      const e = U.ease.out(clamp(age / B.limb)), P = L.pts, segs = P.length / 3 - 1, n = 24;
+      let lx = 0, ly = 0, has = false;
+      for (let i = 0; i <= n; i++) {
+        const fi = (i / n) * e * segs, i0 = Math.min(segs - 1, fi | 0), f = fi - i0, j = i0 * 3;
+        if (!project(lerp(P[j], P[j + 3], f), lerp(P[j + 1], P[j + 4], f), lerp(P[j + 2], P[j + 5], f))) { has = false; continue; }
+        if (has) {
+          const head = i === n && e < 1;
+          const k = (0.35 + 0.65 * (i / n)) * fade * A * (head ? 1.4 : 1);
+          const dx = PX - lx, dy = PY - ly;
+          const gl = head ? G('✦') : dx * dx + dy * dy < 0.2 ? G('·') : slant(dx, dy);
+          rd.plot(PX, PY, PZ + (head ? -0.05 : 0.02), gl, 255 * k, 214 * k, 140 * k);
+        }
+        lx = PX; ly = PY; has = true;
+      }
+    }
+  }
+
+  function drawOrnaments(rd) {
+    const p = tree.progress, A = tree.alpha;
+    if (p < B.orn[0] - 0.01 || A < 0.02) return;
+    const glow = 1 + tree.glow * 0.5, shim = shimAt(p);
+    const hl = Math.hypot(LV[0], LV[1], LV[2] + 1), hx = LV[0] / hl, hy = LV[1] / hl, hz = (LV[2] + 1) / hl;
+    for (const o of tree.orns) {
+      const age = p - o.bk;
+      if (age < 0) continue;
+      const s = age < 0.035 ? Math.max(0.05, U.ease.outBack(age / 0.035)) : 1;
+      const pop = age < 0.06 ? 1 - age / 0.06 : 0; // a flash as it appears
+      let boost = (1 + pop * 1.5) * glow * A;
+      if (shim > -1) boost *= 1 + 1.1 * shimW(o.y, shim);
+      const rr = o.r * s;
+      for (let i = 0; i < SPH.length; i += 3) {
+        const nx = SPH[i], ny = SPH[i + 1], nz = SPH[i + 2];
+        // the normal in camera space: diffuse light + a glint
+        const x1 = nx * cam.cY - nz * cam.sY, z1 = nx * cam.sY + nz * cam.cY;
+        const y2 = ny * cam.cP - z1 * cam.sP, z2 = ny * cam.sP + z1 * cam.cP;
+        if (z2 < -0.25) continue; // the back of the ball
+        if (!project(o.x + nx * rr, o.y + ny * rr, o.z + nz * rr)) continue;
+        const d = x1 * LV[0] + y2 * LV[1] + z2 * LV[2];
+        const spec = Math.pow(Math.max(0, x1 * hx + y2 * hy + z2 * hz), 28) * boost;
+        const lum = (0.26 + 0.82 * Math.max(0, d)) * fog(PZ) * boost;
+        const gl = spec > 0.4 ? G('@') : ROUND[clamp(((lum * 0.75 + 0.2) * ROUND.length) | 0, 1, ROUND.length - 1)];
+        rd.plot(PX, PY, PZ, gl, o.c[0] * lum + 255 * spec, o.c[1] * lum + 250 * spec, o.c[2] * lum + 235 * spec);
+      }
+      if (project(o.x, o.y + rr * 1.2, o.z)) rd.plot(PX, PY, PZ, G("'"), 235 * A, 196 * A, 120 * A); // the cap
+      if (pop > 0 && project(o.x, o.y, o.z)) { // a ring of sparks
+        const R = rr * PS + (1 - pop) * 0.3 * PS, k = pop * A;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * TAU + o.ph;
+          rd.plot(PX + Math.cos(a) * R, PY + Math.sin(a) * R * 0.6, PZ - 0.05, G(i % 2 ? '·' : '*'), 255 * k, 240 * k, 200 * k);
+        }
+      }
+    }
+  }
+
+  function drawGarland(rd) {
+    const p = tree.progress, A = tree.alpha;
+    if (p < B.garland(0) || A < 0.02) return;
+    const glow = 1 + tree.glow * 0.5, shim = shimAt(p), BEAD = [G('•'), G('·')];
+    for (const d of tree.beads) {
+      const age = p - d.bk;
+      if (age < 0) continue;
+      if (!project(d.x, d.y, d.z)) continue;
+      const f = d.nx * cam.sY + d.nz * cam.cY; // facing the camera?
+      let k = (0.45 + 0.45 * Math.max(0, f) + 0.2 * Math.sin(time * 2.4 + d.ph)) * fog(PZ) * glow * A;
+      if (age < 0.012) k *= 1 + 2 * (1 - age / 0.012); // bright as it's strung on
+      if (shim > -1) k *= 1 + 1.1 * shimW(d.y, shim);
+      rd.plot(PX, PY, PZ - 0.01, BEAD[d.i & 1], 255 * k, 232 * k, 186 * k);
+    }
+  }
+
+  // the camera's flight while the tree builds (tree.cine): [progress, dist, ty, pitch, cyF]
+  const CAM_PATH = [
+    [0, HOME.dist, HOME.ty, HOME.pitch, HOME.cyF],
+    [0.08, 5.8, 0.65, 0.16, 0.62],
+    [0.21, 6.6, 1.3, 0.02, 0.6],
+    [0.5, 7.8, 1.45, 0.08, 0.58],
+    [0.85, 9.0, 1.7, 0.14, 0.567],
+    [1, HOME.dist, HOME.ty, HOME.pitch, HOME.cyF],
+  ];
+  const CAMV = [0, 0, 0, 0];
+  function camAt(p) { // a smooth (Catmull-Rom) curve through the keys, at rest at both ends
+    const K = CAM_PATH;
+    let i = 0;
+    while (i < K.length - 2 && p > K[i + 1][0]) i++;
+    const a = K[i], b = K[i + 1], pa = K[i - 1], pb = K[i + 2], dp = b[0] - a[0];
+    const s = clamp((p - a[0]) / dp), s2 = s * s, s3 = s2 * s;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
+    for (let j = 1; j < 5; j++) {
+      const ma = pa ? ((b[j] - pa[j]) / (b[0] - pa[0])) * dp : 0;
+      const mb = pb ? ((pb[j] - a[j]) / (pb[0] - a[0])) * dp : 0;
+      CAMV[j - 1] = h00 * a[j] + h10 * ma + h01 * b[j] + h11 * mb;
+    }
+    return CAMV;
   }
 
   /* ---------- floor (ornate rug of glyph rings) ---------- */
@@ -227,10 +500,12 @@ const World = (() => {
   const seed = { alpha: 0 };
   function drawSeed(rd) {
     if (seed.alpha <= 0.01) return;
+    // when the build starts, the ring spins up, pulls in and flares
+    const pull = clamp(tree.progress / 0.06), R = 0.45 * (1 - 0.85 * pull), boost = 1 + 1.6 * pull;
     for (let i = 0; i < 44; i++) {
-      const a = (i / 44) * TAU + time * 1.5;
-      if (!project(Math.cos(a) * 0.45, 0.02, Math.sin(a) * 0.45)) continue;
-      const k = seed.alpha * (0.45 + 0.55 * Math.sin(a * 3 - time * 4));
+      const a = (i / 44) * TAU + time * 1.5 + pull * pull * 9;
+      if (!project(Math.cos(a) * R, 0.02, Math.sin(a) * R)) continue;
+      const k = seed.alpha * (0.45 + 0.55 * Math.sin(a * 3 - time * 4)) * boost;
       rd.plot(PX, PY, PZ, G('o'), 205 * k, 190 * k, 255 * k);
     }
     for (let j = 0; j < 16; j++) {
@@ -291,7 +566,7 @@ const World = (() => {
   function drawLights(rd) {
     const pr = lights.progress;
     if (pr <= 0 || lights.alpha <= 0.01 || tree.alpha < 0.05) return;
-    const gate = tree.progress * TREE_H;
+    const gate = frontY(tree.progress);
     for (const b of lights.bulbs) {
       if (b.t > pr || b.y > gate) continue;
       if (!project(b.x, b.y, b.z)) continue;
@@ -336,29 +611,32 @@ const World = (() => {
     }
   }
 
-  /* ---------- gifts (one per family member) ---------- */
+  /* ---------- gifts (one per family member, plus little ones for the pets) ---------- */
   const gifts = { list: [], alpha: 1 };
-  function buildGifts(members) {
+  function buildGifts(members, pets = []) {
     gifts.list = [];
-    const n = members.length;
-    members.forEach((m, i) => {
-      const a = Math.PI / 2 + (i - (n - 1) / 2) * (TAU / Math.max(n, 1));
-      const R = 2.3;
-      const w = rand(0.56, 0.72), d = rand(0.52, 0.68), h = rand(0.42, 0.62);
+    const n = members.length, gap = TAU / Math.max(n, 1);
+    // family gifts sit in a ring; the pets' small gifts sit at the front, between the family ones
+    const items = members.map((m, i) => ({ m, a: Math.PI / 2 + (i - (n - 1) / 2) * gap, R: 2.3, s: 1 }));
+    // the pets' little gifts sit together, side by side, in the front gap between two family gifts
+    const pc = Math.PI / 2 + (n % 2 ? gap / 2 : 0), spread = Math.min(0.3, (gap * 0.7) / Math.max(1, pets.length));
+    pets.forEach((m, j) => items.push({ m, a: pc + (j - (pets.length - 1) / 2) * spread, R: 2.45, s: 0.6, small: true }));
+    items.forEach(({ m, a, R, s: sc, small }) => {
+      const w = rand(0.56, 0.72) * sc, d = rand(0.52, 0.68) * sc, h = rand(0.42, 0.62) * sc;
       const col = U.hexToRgb(m.color || '#e05a6a'), rib = U.hexToRgb(m.ribbon || '#f6d38b');
       const pts = [];
-      const step = 0.045, rw = 0.05;
+      const step = small ? 0.03 : 0.045, rw = 0.05 * sc;
       const add = (x, y, z, nx, ny, nz, isRib) => pts.push({ x, y, z, nx, ny, nz, rib: isRib, c: isRib ? rib : col, fl: Math.random() });
       for (let u = -w / 2; u <= w / 2; u += step) for (let v = -d / 2; v <= d / 2; v += step) add(u, h, v, 0, 1, 0, Math.abs(u) < rw || Math.abs(v) < rw);
       for (let u = -w / 2; u <= w / 2; u += step) for (let y = 0; y <= h; y += step) { const rb = Math.abs(u) < rw; add(u, y, d / 2, 0, 0, 1, rb); add(u, y, -d / 2, 0, 0, -1, rb); }
       for (let v = -d / 2; v <= d / 2; v += step) for (let y = 0; y <= h; y += step) { const rb = Math.abs(v) < rw; add(w / 2, y, v, 1, 0, 0, rb); add(-w / 2, y, v, -1, 0, 0, rb); }
       for (const side of [-1, 1]) { // the bow
         for (let t = 0; t < TAU; t += 0.22) {
-          const lx = side * (0.1 + Math.cos(t) * 0.1), ly = h + 0.07 + Math.sin(t) * 0.07;
+          const lx = side * (0.1 + Math.cos(t) * 0.1) * sc, ly = h + (0.07 + Math.sin(t) * 0.07) * sc;
           add(lx * 0.85, ly, lx * 0.45, 0, 1, 0.3, true);
         }
       }
-      gifts.list.push({ a, cx: Math.cos(a) * R, cz: Math.sin(a) * R, rot: rand(-0.5, 0.5), pts, drop: 1, shown: false, glow: 0 });
+      gifts.list.push({ a, cx: Math.cos(a) * R, cz: Math.sin(a) * R, rot: small ? rand(-0.22, 0.22) : rand(-0.5, 0.5), pts, drop: 1, shown: false, glow: 0, small: !!small });
     });
   }
   function drawGifts(rd) {
@@ -392,7 +670,7 @@ const World = (() => {
     }
     const target = Math.PI / 2 - gifts.list[i].a;
     cam.focusYaw = target + TAU * Math.round((cam.yaw - target) / TAU);
-    Tween.to(cam, Object.assign({}, GIFT_VIEW), 1800);
+    Tween.to(cam, Object.assign({}, gifts.list[i].small ? PET_VIEW : GIFT_VIEW), 1800);
   }
 
   /* ---------- heart (the finale) ---------- */
@@ -405,14 +683,20 @@ const World = (() => {
   function heartBegin() {
     heart.on = true; heart.t = 0; heart.burstAt = -1; heart.parts = [];
     heart.cx = W / 2; heart.cy = H * 0.5; heart.S = Math.min(W * 0.26, H * 0.3);
-    const lim = tree.progress * 1.02;
-    for (const q of tree.pts) {
-      if (q.k > lim || !project(q.x, q.y, q.z)) continue;
+    const p = tree.progress;
+    const add = (y, c, g) => {
       const out = Math.random() < 0.4;
       const [hx, hy] = heartAt(Math.random() * TAU, out ? 1 : Math.sqrt(Math.random()) * 0.97);
+      heart.parts.push({ sx: PX, sy: PY, hx, hy, d: Math.random() * 0.5 + (1 - y / TREE_H) * 0.35, c, out, g, hg: out ? G('♥') : U.pick(HEARTG), ph: rand(0, TAU), sp: rand(0.4, 1.3) });
+    };
+    for (const q of tree.pts) {
+      if (q.bk > p || !project(q.x, q.y, q.z)) continue;
       const lum = shade(q.nx, q.ny, q.nz) * fog(PZ);
-      heart.parts.push({ sx: PX, sy: PY, hx, hy, d: Math.random() * 0.5 + (1 - q.y / TREE_H) * 0.35, c: [q.r * lum, q.g * lum, q.b * lum], out, g: q.cg || DENSE[6], hg: out ? G('♥') : U.pick(HEARTG), ph: rand(0, TAU), sp: rand(0.4, 1.3) });
+      add(q.y, [q.r * lum, q.g * lum, q.b * lum], q.cg || DENSE[6]);
     }
+    // the ornaments and the garland fly into the heart too
+    for (const o of tree.orns) if (o.bk <= p && project(o.x, o.y, o.z)) add(o.y, o.c.slice(), G('●'));
+    tree.beads.forEach((d, i) => { if (i % 3 === 0 && d.bk <= p && project(d.x, d.y, d.z)) add(d.y, [255, 204, 112], G('•')); });
     tree.alpha = 0;
     Tween.to(lights, { alpha: 0 }, 900);
     Tween.to(star, { alpha: 0 }, 900);
@@ -447,10 +731,25 @@ const World = (() => {
     if (bt > 1.3) heart.on = false;
   }
 
-  /* ---------- photo mosaic (photo drawn in glyphs) ---------- */
-  const mosaic = { cells: [], on: false, t: 0, alpha: 1 };
+  /* ---------- photo mosaic: the photo builds up in glyphs, then a scan line reveals the real photo ----------
+     timeline (seconds after begin):
+       0.0–2.1  glyphs fly out of the heart burst and land as a coarse gold image (4×4 blocks)
+       2.2–3.0  first ripple sharpens it to 2×2 blocks
+       3.0–3.9  second ripple sharpens to full detail; colour bleeds in from gold to true colour
+       reveal() a bright scan line wipes top → bottom, the real photo appears above it        */
+  const mosaic = { cells: [], on: false, t: 0, alpha: 1, revealAt: -1, rect: null, ox: 0, oy: 0 };
+  const M_WIPE = 2.4;
+  const glyphFor = (R, Gc, B) => {
+    const L = (0.2126 * R + 0.7152 * Gc + 0.0722 * B) / 255;
+    return PHOTO[Math.round(Math.pow(L, 0.75) * (PHOTO.length - 1))] || PHOTO[1];
+  };
+  const goldOf = (c) => {
+    const L = Math.min(1, ((0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255) * 1.15 + 0.08);
+    return [255 * L, 212 * L, 150 * L];
+  };
   function mosaicBegin(rect, img, rd = RD) {
-    mosaic.cells = []; mosaic.t = 0; mosaic.alpha = 1; mosaic.on = true;
+    mosaic.cells = []; mosaic.t = 0; mosaic.alpha = 1; mosaic.on = true; mosaic.revealAt = -1;
+    mosaic.rect = rect; mosaic.ox = W / 2; mosaic.oy = H * 0.5;
     let data = null, sw = 1, sh = 1;
     try {
       const cv = document.createElement('canvas');
@@ -463,6 +762,7 @@ const World = (() => {
     const mx = rect.x + rect.w / 2, my = rect.y + rect.h / 2, maxD = Math.hypot(rect.w, rect.h) / 2;
     const c0 = Math.floor(rect.x / rd.cw), c1 = Math.ceil((rect.x + rect.w) / rd.cw);
     const r0 = Math.floor(rect.y / rd.ch), r1 = Math.ceil((rect.y + rect.h) / rd.ch);
+    const span = Math.max(1, (c1 - c0) + (r1 - r0));
     for (let r = r0; r < r1; r++) {
       for (let c = c0; c < c1; c++) {
         const x = (c + 0.5) * rd.cw, y = (r + 0.5) * rd.ch;
@@ -476,28 +776,84 @@ const World = (() => {
           const v = 0.45 + 0.3 * Math.sin(x * 0.02) * Math.cos(y * 0.03);
           R = 240 * v; Gc = 200 * v; B = 130 * v;
         }
-        const L = (0.2126 * R + 0.7152 * Gc + 0.0722 * B) / 255;
-        const gi = PHOTO[Math.round(Math.pow(L, 0.75) * (PHOTO.length - 1))] || PHOTO[1];
         const dd = Math.hypot(x - mx, (y - my) * 1.2) / maxD;
-        mosaic.cells.push({ x, y, g: gi, c: [R, Gc, B], d: dd * 1.7 + Math.random() * 0.35 });
+        const s = ((c - c0) + (r - r0)) / span; // diagonal ripple position 0..1
+        mosaic.cells.push({
+          x, y, lc: c - c0, lr: r - r0, c: [R, Gc, B], g: glyphFor(R, Gc, B),
+          d: dd * 1.25 + Math.random() * 0.25, // landing delay
+          sx: rand(-1, 1), sy: rand(-1, 1),    // flight curve
+          t2: 2.2 + s * 0.7 + Math.random() * 0.08, // switch to 2×2
+          t1: 3.0 + s * 0.8 + Math.random() * 0.08, // switch to full detail
+          tc: 2.9 + s * 0.9,                        // colour starts bleeding in
+        });
+      }
+    }
+    // block averages for the coarse (4×4) and medium (2×2) stages
+    for (const B of [4, 2]) {
+      const acc = new Map();
+      for (const m of mosaic.cells) {
+        const k = ((m.lr / B) | 0) * 100000 + ((m.lc / B) | 0);
+        let a = acc.get(k);
+        if (!a) acc.set(k, (a = [0, 0, 0, 0]));
+        a[0] += m.c[0]; a[1] += m.c[1]; a[2] += m.c[2]; a[3]++;
+      }
+      for (const m of mosaic.cells) {
+        const a = acc.get(((m.lr / B) | 0) * 100000 + ((m.lc / B) | 0));
+        const col = [a[0] / a[3], a[1] / a[3], a[2] / a[3]];
+        m['c' + B] = col; m['g' + B] = glyphFor(col[0], col[1], col[2]);
       }
     }
   }
+  function mosaicReveal() { if (mosaic.on && mosaic.revealAt < 0) mosaic.revealAt = mosaic.t; }
   function drawMosaic(rd) {
     if (!mosaic.on || mosaic.alpha <= 0.01) return;
-    const t = mosaic.t;
+    const t = mosaic.t, R = mosaic.rect;
+    let lineY = -1e9;
+    if (mosaic.revealAt >= 0) {
+      const w = U.ease.inOut(clamp((t - mosaic.revealAt) / M_WIPE, 0, 1));
+      lineY = R.y + w * R.h;
+      if (t - mosaic.revealAt > M_WIPE + 0.4) { mosaic.on = false; return; }
+    }
+    const band = rd.ch * 2.2;
     for (const m of mosaic.cells) {
       const lt = t - m.d;
       if (lt < 0) continue;
-      let g = m.g, r = m.c[0], gg = m.c[1], b = m.c[2], k = 1.15;
-      if (lt < 0.5) {
-        const f = lt / 0.5;
+      let g, col, k = 1.15, x = m.x, y = m.y, z = 1;
+      if (lt < 0.7) {
+        // in flight from the heart burst, scrambling
+        const f = U.ease.out(lt / 0.7), bend = (1 - f) * 120;
+        x = lerp(mosaic.ox, m.x, f) + m.sx * bend;
+        y = lerp(mosaic.oy, m.y, f) + m.sy * bend;
         g = CODE[(Math.random() * CODE.length) | 0];
-        r = lerp(255, r, f); gg = lerp(240, gg, f); b = lerp(200, b, f);
-        k = f * 1.3;
+        const gc = goldOf(m.c4);
+        col = [lerp(255, gc[0], f), lerp(245, gc[1], f), lerp(215, gc[2], f)];
+        k = 0.5 + f * 0.9; z = 0.9;
+      } else {
+        // which level of detail, with a short scramble flash on each switch
+        let src, gl, flash = 0;
+        if (t < m.t2) { src = m.c4; gl = m.g4; }
+        else if (t < m.t1) { src = m.c2; gl = m.g2; flash = t - m.t2; }
+        else { src = m.c; gl = m.g; flash = t - m.t1; }
+        const sat = clamp((t - m.tc) / 1.1, 0, 1);
+        const gc = goldOf(src);
+        col = [lerp(gc[0], src[0], sat), lerp(gc[1], src[1], sat), lerp(gc[2], src[2], sat)];
+        g = gl;
+        if (flash > 0 && flash < 0.14) { g = CODE[(Math.random() * CODE.length) | 0]; k = 1.6; }
+        if (lt < 0.9) k *= 1 + (0.9 - lt) * 2.5; // landing sparkle
+      }
+      // the reveal: cells above the scan line give way to the real photo, a hot band rides the line
+      if (lineY > -1e8) {
+        const dy = y - lineY;
+        if (dy < 0) { k *= Math.max(0, 1 + dy / (rd.ch * 1.5)); if (k <= 0.01) continue; }
+        else if (dy < band) {
+          const h = 1 - dy / band;
+          col = [lerp(col[0], 255, h), lerp(col[1], 236, h), lerp(col[2], 190, h)];
+          k *= 1 + h * 1.4;
+          if (h > 0.55) g = CODE[(Math.random() * CODE.length) | 0];
+        }
       }
       k *= mosaic.alpha;
-      rd.plot(m.x, m.y, 1, g, r * k, gg * k, b * k);
+      rd.plot(x, y, z, g, col[0] * k, col[1] * k, col[2] * k);
     }
   }
 
@@ -551,10 +907,25 @@ const World = (() => {
   }
 
   /* ---------- public ---------- */
+  // Portrait phones (css/style.css, max-width 700px): the chapter rail sits just above the bottom bar and
+  // glyph titles take two lines across the top quarter, so the scene is drawn smaller and higher: the finished
+  // tree (at HOME it reaches FIT_UP·f above the view centre, star included, and FIT_DOWN·f below) is fitted
+  // between the title and the rail. cam.lift shifts every camera view (gifts, pets, the build) the same way.
+  const FIT_UP = 0.22, FIT_DOWN = 0.245;
   function resize(w, h, rd) {
     W = w; H = h; RD = rd;
     cam.cx = W / 2;
     cam.f = Math.min(1.25 * H, 2.3 * W);
+    cam.lift = 0;
+    if (W <= 700 && H > W) {
+      const top = 0.27 * H;          // below a two-line title (text.js centres it at 0.158·H) and the star's rays
+      const bottom = 0.89 * H - 100; // above the rail: bottom bar 11vh + 58 px + 36 px chips + a small gap
+      const span = FIT_UP + FIT_DOWN;
+      const f = Math.min(1.95 * W, cam.f, (bottom - top) / span);
+      const cy = top + f * FIT_UP + Math.max(0, bottom - top - f * span) / 2;
+      cam.f = f;
+      cam.lift = HOME.cyF - cy / H;
+    }
     buildStars(rd);
   }
   function setHand(c) { hand.vis = c.vis; hand.x = c.x; hand.y = c.y; }
@@ -562,6 +933,13 @@ const World = (() => {
 
   function update(dt, t) {
     time = t;
+    if (tree.cine > 0) {
+      // the Tree chapter's build: the camera dives to the seed, then rises with the tree
+      const c = camAt(tree.progress), w = clamp(tree.cine);
+      cam.dist = lerp(HOME.dist, c[0], w); cam.ty = lerp(HOME.ty, c[1], w);
+      cam.pitch = lerp(HOME.pitch, c[2], w); cam.cyF = lerp(HOME.cyF, c[3], w);
+      if (tree.progress < 1 && settings.autoRotate) cam.yaw += dt * 0.32 * Math.sin(Math.PI * tree.progress) * w; // and circles faster
+    }
     if (cam.focusYaw != null) cam.yaw += (cam.focusYaw - cam.yaw) * (1 - Math.exp(-dt * 2.4));
     else if (cam.auto && settings.autoRotate) cam.yaw += cam.autoSpeed * dt;
     const ht = hand.vis ? (hand.x - 0.5) * 2.4 * (cam.focusYaw != null ? 0.25 : 1) : 0;
@@ -569,7 +947,7 @@ const World = (() => {
     const yaw = cam.yaw + cam.handYaw;
     cam.cY = Math.cos(yaw); cam.sY = Math.sin(yaw);
     cam.cP = Math.cos(cam.pitch); cam.sP = Math.sin(cam.pitch);
-    cam.cy = H * cam.cyF;
+    cam.cy = H * (cam.cyF - cam.lift);
     tree.glow = Math.max(0, tree.glow - dt * 0.8);
     updateSnow(dt);
     for (const gf of gifts.list) if (gf.shown && gf.drop < 1) gf.drop = Math.min(1, gf.drop + dt / 1.1);
@@ -586,7 +964,9 @@ const World = (() => {
     drawFloor(rd);
     drawSeed(rd);
     drawTree(rd);
-    drawBuildRing(rd);
+    drawGrowth(rd);
+    drawOrnaments(rd);
+    drawGarland(rd);
     drawLights(rd);
     drawStar(rd);
     drawGifts(rd);
@@ -597,7 +977,7 @@ const World = (() => {
   }
 
   function reset() {
-    tree.progress = 0; tree.alpha = 1; tree.glow = 0;
+    tree.progress = 0; tree.alpha = 1; tree.glow = 0; tree.cine = 0;
     star.on = 0; star.alpha = 1;
     lights.progress = 0; lights.alpha = 1;
     snow.amount = 0; snow.accum = 0; snow.alpha = 1;
@@ -610,15 +990,15 @@ const World = (() => {
     Object.assign(cam, HOME, { auto: true, focusYaw: null });
   }
 
-  function init(members, opts = {}) {
+  function init(members, opts = {}, pets = []) {
     settings.autoRotate = opts.autoRotate !== false;
-    buildTree(); buildFloor(); buildLights(); buildSnow(); buildGifts(members || []);
+    buildTree(); buildFloor(); buildLights(); buildSnow(); buildGifts(members || [], pets || []);
   }
 
   return {
-    TREE_H, HOME, cam, floor, seed, tree, star, lights, snow, gifts,
+    TREE_H, HOME, cam, floor, seed, tree, star, lights, snow, gifts, build: B,
     heart: { begin: heartBegin, burst: () => { heart.burstAt = heart.t; }, reset: () => { heart.on = false; heart.parts = []; } },
-    mosaic: Object.assign(mosaic, { begin: mosaicBegin, stop: () => { mosaic.on = false; mosaic.cells = []; } }),
+    mosaic: Object.assign(mosaic, { begin: mosaicBegin, reveal: mosaicReveal, stop: () => { mosaic.on = false; mosaic.cells = []; } }),
     hearts: { emit: emitHearts },
     flash: () => { tree.glow = 1; },
     init, resize, update, draw, reset, setHand, drag, focusGift, dropGift,

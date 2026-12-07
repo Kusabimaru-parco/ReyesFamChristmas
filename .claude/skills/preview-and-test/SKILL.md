@@ -12,6 +12,7 @@ description: Run, preview and test the Reyes Family Christmas gift — start the
 ## Jump around
 - `?scene=tree|star|lights|snow|gifts|heart|secret` — skips the start screen, pre-applies earlier chapters, plays that chapter.
 - `?build=<0…1>` — freezes the tree-building animation at that point, camera included (no fades, so headless shots come out clean). `?scene=tree` plays the whole Tree chapter, build included.
+- `?gift=<i>` — plays gift *i*'s reveal (0 = Maritess … 4 = Alaina, 5–6 = the dogs), earlier gifts shown already open. `?gift=2&at=6.7` freezes Charla's reveal 6.7 s after the box starts opening (camera, title, role and captions as they'd be then); `?gift=6&at=end` shows every gift opened and settled. Useful moments: `gift=0&at=5` the pen writing its loops, `gift=0&at=6.6` its star, `gift=0&at=9` the pen lying under the writing, `gift=1&at=1.7` the fish rising, `gift=2&at=2.2` the "Me" sign, `gift=2&at=3.6` the "XD" sign, `gift=2&at=9.6` the art set open, `gift=3&at=3` the book's cover, `gift=3&at=6.5` the book open, `gift=4&at=3.5` the clapperboard open, `gift=4&at=4.05` the clap, `gift=5&at=3.6` Cashew's bone mid-toss, `gift=5&at=4.35` it lands, `gift=6&at=3.2` Cassie's ball just after its first bounce, `gift=6&at=5.2` the ball at rest on its box.
 - `?debug` (or key `D`) — overlay with fps, filled cells, mode, camera status, hands/gesture/hold.
 - Keys: `→`/Space/tap = next or skip the current pause · `1–6` chapters · `L` secret · `R` start over · `M` mute · `F` fullscreen · `H` help · `C` hide camera preview.
 
@@ -25,9 +26,9 @@ description: Run, preview and test the Reyes Family Christmas gift — start the
 ## Test checklist (before telling Juric it works)
 1. `for f in content.js js/*.js tools/*.js; do node --check "$f"; done` — no syntax errors.
 2. Load `/`, Begin → "continue without camera", walk all chapters with → ; console shows no errors (the 404 for `assets/family.jpg` is expected until the photo exists).
-3. Screenshots of `tree`, `lights`, `gifts`, `heart` at 1280×720 and 1920×1080: titles legible, nothing overlaps the star, gift + name + role + subtitle all visible, finale photo/signature not covered.
-4. Phone (pane emulation at 375×812 and 375×667): the tree sits between the glyph title and the chapter rail (star and foot both clear), the gifts sit above the rail, hint and subtitles fit, the finale photo fits.
+3. Screenshots of `tree`, `lights`, `gifts`, `heart` at 1280×720 and 1920×1080: titles legible, nothing overlaps the star, gift + name + role + subtitle all visible, finale photo/signature not covered. Also shoot the presents (`?gift=i&at=…`) at 1366×657, a small laptop window: there they are drawn with fewer points, so check none loses a face (the book's cover and the clapperboard's sticks once vanished at that size).
+4. Phone (pane emulation at 375×812 and 375×667): the tree sits between the glyph title and the chapter rail (star and foot both clear), the gifts sit above the rail, each present (and Charla's sign) fits between the role pill and the rail (`?gift=i&at=…`), the role pill stays on screen, hint and subtitles fit, the finale photo fits.
 5. Hand tracking: `Hands` loads on GPU in the pane (no webcam there). Real gesture testing must be done by Juric with a webcam in Chrome/Edge — give him the gesture list and the `D` overlay tip.
-6. fps ≥ 50 in the debug overlay on his laptop; if not, see `glyph-scenes` performance notes.
+6. fps ≥ 50 in the debug overlay: in the pane, `resize_window` 1920×1080, then `?scene=gifts&debug` (the heaviest chapter: close-ups light 6–8.7k cells) and watch the overlay; last measured: 58 fps average over the whole chapter. Headless Chrome's fps is far lower and not representative. If it drops, see `glyph-scenes` performance notes.
 
 Report honestly what was and wasn't verified (e.g. "gestures not tested — no webcam in the preview").

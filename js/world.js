@@ -17,6 +17,7 @@ const World = (() => {
   const CODE = [...'{}[]()<>/\\|;=+-*#01'].map(G);
   const PHOTO = [...' .,:;-~=+*xo%#&8@$'].map(G);
   const HEARTG = [...'*+o%&@'].map(G);
+  const PAPERG = [...".:-=+*%"].map(G); // a page: soft, so the print on it shows
   const GREENS = [[18, 78, 44], [28, 110, 60], [42, 140, 74], [70, 172, 98], [125, 212, 142]];
   const LIGHTS = [[255, 70, 90], [255, 196, 70], [80, 150, 255], [255, 110, 200], [70, 225, 225], [150, 255, 110], [190, 130, 255]];
   const WIRE = [150, 120, 70];
@@ -297,7 +298,7 @@ const World = (() => {
           if (w > 0.02) { r = lerp(r, 255, w * 0.7); g = lerp(g, 244, w * 0.7); b = lerp(b, 200, w * 0.7); lum *= 1 + 1.1 * w; }
         }
       }
-      const k = lum * tree.alpha * (1 + glow * 0.6);
+      const k = lum * tree.alpha * (1 + glow * 0.6) * DIM;
       if (!gl) gl = q.cg || (q.tw && twig(q)) || NEEDLE[clamp(((lum * 0.82 + q.fl * 0.2) * NEEDLE.length) | 0, 0, NEEDLE.length - 1)];
       rd.plot(PX, PY, PZ - zb, gl, r * k, g * k, b * k);
     }
@@ -306,7 +307,7 @@ const World = (() => {
 
   // a few branch tips catch the light now and then
   function drawTwinkles(rd) {
-    const T = tree.tips, P = tree.pts, A = tree.alpha;
+    const T = tree.tips, P = tree.pts, A = tree.alpha * DIM;
     if (!T.length || A < 0.05) return;
     for (let i = 0; i < 7; i++) {
       const c = time / 2.3 + i * 0.37, cyc = Math.floor(c), f = c - cyc;
@@ -369,7 +370,7 @@ const World = (() => {
   }
 
   function drawOrnaments(rd) {
-    const p = tree.progress, A = tree.alpha;
+    const p = tree.progress, A = tree.alpha * DIM;
     if (p < B.orn[0] - 0.01 || A < 0.02) return;
     const glow = 1 + tree.glow * 0.5, shim = shimAt(p);
     const hl = Math.hypot(LV[0], LV[1], LV[2] + 1), hx = LV[0] / hl, hy = LV[1] / hl, hz = (LV[2] + 1) / hl;
@@ -406,7 +407,7 @@ const World = (() => {
   }
 
   function drawGarland(rd) {
-    const p = tree.progress, A = tree.alpha;
+    const p = tree.progress, A = tree.alpha * DIM;
     if (p < B.garland(0) || A < 0.02) return;
     const glow = 1 + tree.glow * 0.5, shim = shimAt(p), BEAD = [G('•'), G('·')];
     for (const d of tree.beads) {
@@ -492,6 +493,7 @@ const World = (() => {
         k = lerp(k, Math.max(k, 0.5 * floor.alpha * edge), w);
         if (w > 0.5 && p.b < 0.3) gl = G('*');
       }
+      k *= DIM;
       rd.plot(PX, PY, PZ + 0.3, gl, r * k, g * k, b * k);
     }
   }
@@ -521,7 +523,7 @@ const World = (() => {
   const RAYG = [G('-'), G('\\'), G('|'), G('/')];
   const rayGlyph = (a) => RAYG[Math.round((((a % Math.PI) + Math.PI) % Math.PI) / (Math.PI / 4)) % 4];
   function drawStar(rd) {
-    const on = star.on * star.alpha;
+    const on = star.on * star.alpha * DIM;
     if (on <= 0.01 || tree.progress < 0.97 || tree.alpha < 0.05) return;
     if (!project(0, TREE_H + 0.12, 0)) return;
     const cx = PX, cy = PY, z = PZ - 0.5, s = PS;
@@ -571,14 +573,14 @@ const World = (() => {
       if (b.t > pr || b.y > gate) continue;
       if (!project(b.x, b.y, b.z)) continue;
       if (b.wire) {
-        const k = 0.4 * lights.alpha * fog(PZ);
+        const k = 0.4 * lights.alpha * fog(PZ) * DIM;
         rd.plot(PX, PY, PZ - 0.04, G('.'), WIRE[0] * k, WIRE[1] * k, WIRE[2] * k);
         continue;
       }
       const fresh = clamp(1 - (pr - b.t) / 0.04);
       const tw = 0.55 + 0.45 * Math.sin(time * 2.6 + b.ph);
       const chase = Math.pow(Math.max(0, Math.cos(b.t * 46 - time * 4.2)), 6);
-      const k = (tw + chase * 0.8 + fresh) * lights.alpha * clamp(fog(PZ) * 1.1, 0.4, 1.2);
+      const k = (tw + chase * 0.8 + fresh) * lights.alpha * clamp(fog(PZ) * 1.1, 0.4, 1.2) * DIM;
       rd.plot(PX, PY, PZ - 0.06, k > 1.1 ? G('@') : G('o'), b.c[0] * k, b.c[1] * k, b.c[2] * k);
     }
   }
@@ -606,13 +608,62 @@ const World = (() => {
       if (!project(f.x, f.y, f.z)) continue;
       const d = PZ;
       const gl = d < 6 ? G('❄') : d < 8.5 ? G('*') : d < 11 ? G('+') : G('.');
-      const k = clamp(1.4 - d * 0.075, 0.25, 1) * snow.alpha;
+      const k = clamp(1.4 - d * 0.075, 0.25, 1) * snow.alpha * DIM;
       rd.plot(PX, PY, PZ, gl, 225 * k, 235 * k, 255 * k);
     }
   }
 
-  /* ---------- gifts (one per family member, plus little ones for the pets) ---------- */
-  const gifts = { list: [], alpha: 1 };
+  /* ---------- gifts (one per family member, plus little ones for the pets) ----------
+     Each box is built in parts so it can open: 0 the floor inside, 1–4 the walls, 5 the lid
+     (with the ribbon and the bow). openGift(i) starts that gift's reveal clock gf.rt (seconds):
+       0 – 0.55   the box shakes and light leaks out under the lid
+       0.55       the lid pops off and dissolves into sparks (with gift.tease, a sign on a spring
+                  pops out first: see "jack" in models.js)
+       flaps      the walls flex out, light pours up, the inside glows
+       rise       the present rises out as a 3D model (models.js), twirls round and faces us;
+                  a gift with no model opens with just light and a few sparkles
+     After the message, settleGift(i) shrinks the present onto its open box, where it stays
+     (gf.settle 0 → 1, which the model also gets, to tidy itself up: the pen puts its cap back on).
+     (Walls folded flat read as a bright smear in glyphs at this low camera, so they stay up.)
+     Everything is a function of gf.rt, so any moment can be frozen (?gift=2&at=7).            */
+  const gifts = { list: [], alpha: 1, focus: -1, freeze: false, onCue: null };
+  const spot = { k: 0 }; // 1 = everything but the gift being opened dims, like a spotlight
+  let DIM = 1;           // 1 − 0.7·spot.k, worked out once a frame
+  const SHAKE = 0.55;    // when the lid pops
+  const MM = Models.M, MAT = Models.MAT;
+  const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+  function boxPoints(gf, step) {
+    const { w, d, h, sc, col, rib, inner } = gf, lip = 0.07 * sc, hw = h - lip, rw = 0.05 * sc, o = 0.008 * sc, e = 1e-6;
+    const pts = [];
+    const add = (part, x, y, z, nx, ny, nz, isRib, c) => pts.push({ part, x, y, z, nx, ny, nz, rib: isRib, c: c || (isRib ? rib : col), fl: Math.random() });
+    // the floor inside (only seen once it's open)
+    for (let u = -w / 2; u <= w / 2 + e; u += step) for (let v = -d / 2; v <= d / 2 + e; v += step) add(0, u, 0.004 * sc, v, 0, 1, 0, false, inner);
+    // the walls, each hinged at its foot: +z, −z, +x, −x
+    for (let u = -w / 2; u <= w / 2 + e; u += step) {
+      const rb = Math.abs(u) < rw;
+      for (let y = 0; y <= hw + e; y += step) { add(1, u, y, d / 2, 0, 0, 1, rb); add(2, u, y, -d / 2, 0, 0, -1, rb); }
+    }
+    for (let v = -d / 2; v <= d / 2 + e; v += step) {
+      const rb = Math.abs(v) < rw;
+      for (let y = 0; y <= hw + e; y += step) { add(3, w / 2, y, v, 1, 0, 0, rb); add(4, -w / 2, y, v, -1, 0, 0, rb); }
+    }
+    // the lid: its top, a skirt just outside the walls, the ribbon cross and the bow
+    const lw = w / 2 + o, ld = d / 2 + o;
+    for (let u = -lw; u <= lw + e; u += step) for (let v = -ld; v <= ld + e; v += step) add(5, u, h, v, 0, 1, 0, Math.abs(u) < rw || Math.abs(v) < rw);
+    for (let y = hw; y <= h + e; y += step * 0.7) {
+      for (let u = -lw; u <= lw + e; u += step) { const rb = Math.abs(u) < rw; add(5, u, y, ld, 0, 0, 1, rb); add(5, u, y, -ld, 0, 0, -1, rb); }
+      for (let v = -ld; v <= ld + e; v += step) { const rb = Math.abs(v) < rw; add(5, lw, y, v, 1, 0, 0, rb); add(5, -lw, y, v, -1, 0, 0, rb); }
+    }
+    for (const side of [-1, 1]) {
+      for (let t = 0; t < TAU; t += step * 5) {
+        const lx = side * (0.1 + Math.cos(t) * 0.1) * sc, ly = h + (0.07 + Math.sin(t) * 0.07) * sc;
+        add(5, lx * 0.85, ly, lx * 0.45, 0, 1, 0.3, true);
+      }
+    }
+    return pts;
+  }
+
   function buildGifts(members, pets = []) {
     gifts.list = [];
     const n = members.length, gap = TAU / Math.max(n, 1);
@@ -622,55 +673,436 @@ const World = (() => {
     const pc = Math.PI / 2 + (n % 2 ? gap / 2 : 0), spread = Math.min(0.3, (gap * 0.7) / Math.max(1, pets.length));
     pets.forEach((m, j) => items.push({ m, a: pc + (j - (pets.length - 1) / 2) * spread, R: 2.45, s: 0.6, small: true }));
     items.forEach(({ m, a, R, s: sc, small }) => {
-      const w = rand(0.56, 0.72) * sc, d = rand(0.52, 0.68) * sc, h = rand(0.42, 0.62) * sc;
-      const col = U.hexToRgb(m.color || '#e05a6a'), rib = U.hexToRgb(m.ribbon || '#f6d38b');
-      const pts = [];
-      const step = small ? 0.03 : 0.045, rw = 0.05 * sc;
-      const add = (x, y, z, nx, ny, nz, isRib) => pts.push({ x, y, z, nx, ny, nz, rib: isRib, c: isRib ? rib : col, fl: Math.random() });
-      for (let u = -w / 2; u <= w / 2; u += step) for (let v = -d / 2; v <= d / 2; v += step) add(u, h, v, 0, 1, 0, Math.abs(u) < rw || Math.abs(v) < rw);
-      for (let u = -w / 2; u <= w / 2; u += step) for (let y = 0; y <= h; y += step) { const rb = Math.abs(u) < rw; add(u, y, d / 2, 0, 0, 1, rb); add(u, y, -d / 2, 0, 0, -1, rb); }
-      for (let v = -d / 2; v <= d / 2; v += step) for (let y = 0; y <= h; y += step) { const rb = Math.abs(v) < rw; add(w / 2, y, v, 1, 0, 0, rb); add(-w / 2, y, v, -1, 0, 0, rb); }
-      for (const side of [-1, 1]) { // the bow
-        for (let t = 0; t < TAU; t += 0.22) {
-          const lx = side * (0.1 + Math.cos(t) * 0.1) * sc, ly = h + (0.07 + Math.sin(t) * 0.07) * sc;
-          add(lx * 0.85, ly, lx * 0.45, 0, 1, 0.3, true);
-        }
+      const col = U.hexToRgb(m.color || '#e05a6a');
+      const gf = {
+        a, R, cx: Math.cos(a) * R, cz: Math.sin(a) * R, rot: small ? rand(-0.22, 0.22) : rand(-0.5, 0.5), sc, small: !!small,
+        w: rand(0.56, 0.72) * sc, d: rand(0.52, 0.68) * sc, h: rand(0.42, 0.62) * sc,
+        col, rib: U.hexToRgb(m.ribbon || '#f6d38b'), inner: col.map((c) => lerp(c, 255, 0.3)),
+        gift: m.gift || {}, model: undefined, jack: undefined, fine: null, yOff: 0,
+        drop: 1, shown: false, glow: 0, rt: -1, plan: null, ci: 0, settle: 0, sparks: [],
+      };
+      gf.pts = boxPoints(gf, small ? 0.03 : 0.04);
+      for (let j = 0; j < 34; j++) { // the sparks that fly when the lid pops
+        const an = rand(0, TAU), sp = rand(0.35, 1.25) * sc;
+        gf.sparks.push({ vx: Math.cos(an) * sp, vy: rand(1.0, 2.3) * sc, vz: Math.sin(an) * sp, life: rand(0.7, 1.3), w: Math.random() });
       }
-      gifts.list.push({ a, cx: Math.cos(a) * R, cz: Math.sin(a) * R, rot: small ? rand(-0.22, 0.22) : rand(-0.5, 0.5), pts, drop: 1, shown: false, glow: 0, small: !!small });
+      gifts.list.push(gf);
     });
   }
-  function drawGifts(rd) {
-    if (gifts.alpha <= 0.01) return;
-    for (const gf of gifts.list) {
-      if (!gf.shown) continue;
-      const yOff = (1 - U.ease.outBounce(clamp(gf.drop))) * 3.2;
-      const cr = Math.cos(gf.rot), sr = Math.sin(gf.rot);
-      const gl0 = 1 + gf.glow * 0.5 * (0.6 + 0.4 * Math.sin(time * 4));
-      for (const p of gf.pts) {
-        const x = gf.cx + p.x * cr - p.z * sr, z = gf.cz + p.x * sr + p.z * cr;
-        if (!project(x, p.y + yOff, z)) continue;
-        const k = shade(p.nx * cr - p.nz * sr, p.ny, p.nx * sr + p.nz * cr) * fog(PZ) * gifts.alpha * gl0;
-        const gl = p.rib ? (k > 0.9 ? G('#') : G('=')) : DENSE[clamp(((k * 0.85 + p.fl * 0.25) * DENSE.length) | 0, 0, DENSE.length - 1)];
-        rd.plot(PX, PY, PZ, gl, p.c[0] * k, p.c[1] * k, p.c[2] * k);
+
+  // what's inside (models.js), built the first time it's needed
+  function modelOf(gf) {
+    if (gf.model === undefined) {
+      const k = String(gf.gift.model || '').trim().toLowerCase();
+      gf.model = k && Models.has(k) ? Models.get(k, { cover: String(gf.gift.cover || ''), slate: String(gf.gift.slate || '') }) : null;
+    }
+    return gf.model;
+  }
+  function jackOf(gf) {
+    if (gf.jack === undefined) {
+      const t = (Array.isArray(gf.gift.tease) ? gf.gift.tease : [gf.gift.tease]).filter(Boolean).slice(0, 2).map(String);
+      gf.jack = t.length ? Models.get('jack', { tease: t }) : null;
+    }
+    return gf.jack;
+  }
+  function warmGifts() { gifts.list.forEach((gf) => { modelOf(gf); jackOf(gf); }); }
+
+  // the timeline of one gift's opening: its moments (flaps, rise), sounds (cues) and the moments the story waits for (beats)
+  function planFor(gf) {
+    const md = modelOf(gf), jk = jackOf(gf);
+    const cues = [[SHAKE, 'pop'], [SHAKE + 0.03, 'whoosh', 0.9]], beats = [];
+    let flaps = SHAKE + 0.13;
+    if (jk) {
+      for (const [t, n, a] of jk.cues) cues.push([SHAKE + t, n, a]);
+      for (const b of jk.beats) beats.push(SHAKE + b);
+      flaps = SHAKE + jk.end;
+    }
+    const rise = flaps + 0.35;
+    cues.push([flaps + 0.27, 'thump', 0.12]);
+    if (md) {
+      cues.push([rise, 'arp']);
+      for (const [t, n, a] of md.cues) cues.push([rise + t, n, a]);
+      beats.push(rise + Models.RISE + md.show);
+    } else {
+      cues.push([flaps, 'chime'], [flaps + 0.7, 'sparkle']);
+      beats.push(flaps + 2.2);
+    }
+    cues.sort((a, b) => a[0] - b[0]);
+    return { flaps, rise, jack: jk ? SHAKE : -1, jackBeats: jk ? jk.beats.length : 0, cues, beats, end: beats[beats.length - 1] };
+  }
+
+  /* drawing things that move in parts: points in their own space + a 3×4 matrix per part (see models.js).
+     CM = world → camera space for this frame; a point (X, Y, Z) there is at depth d = cam.dist − Z.   */
+  let CM = MM.T(0, 0, 0), CMR = CM, MK = 1, curRD = null;
+  const HV = (() => { const l = Math.hypot(LV[0], LV[1], LV[2] + 1); return [LV[0] / l, LV[1] / l, (LV[2] + 1) / l]; })();
+  function camMatrix() {
+    const cY = cam.cY, sY = cam.sY, cP = cam.cP, sP = cam.sP;
+    CM = [cY, 0, -sY, -sP * sY, cP, -sP * cY, cP * sY, sP, cP * cY, 0, -cP * cam.ty, -sP * cam.ty];
+  }
+  function plotM(rd, f, x, y, z, gl, r, g, b, k, bias = 0) {
+    const X = f[0] * x + f[1] * y + f[2] * z + f[9], Y = f[3] * x + f[4] * y + f[5] * z + f[10], Z = f[6] * x + f[7] * y + f[8] * z + f[11];
+    const d = cam.dist - Z;
+    if (d < 0.25) return;
+    const s = cam.f / d;
+    rd.plot(cam.cx + X * s, cam.cy - Y * s, d + bias, gl, r * k, g * k, b * k);
+  }
+  const plotRoot = (x, y, z, gl, r, g, b, k) => plotM(curRD, CMR, x, y, z, gl, r, g, b, k * MK); // a model's extras()
+
+  // the box's parts this frame (camera space): base, 4 walls, lid (null = not drawn)
+  const BX = [null, null, null, null, null, null];
+  function boxMatrices(gf) {
+    const rt = gf.rt, sc = gf.sc;
+    gf.yOff = (1 - U.ease.outBounce(clamp(gf.drop))) * 3.2;
+    let B = MM.chain(MM.T(gf.cx, gf.yOff, gf.cz), MM.ry(-gf.rot));
+    if (rt >= 0 && rt < SHAKE) { // it shakes, more and more
+      const e = rt / SHAKE;
+      B = MM.chain(B, MM.T(0, 0.025 * sc * Math.abs(Math.sin(rt * 19)) * e, 0), MM.ry(0.07 * Math.sin(rt * 38) * e));
+    }
+    const W = MM.mul(CM, B);
+    BX[0] = rt >= SHAKE ? W : null;
+    const fs = rt >= 0 && gf.plan ? rt - gf.plan.flaps : -1;
+    const th = fs > 0 && fs < 1.2 ? 0.2 * Math.exp(-4.5 * fs) * Math.abs(Math.sin(11 * fs)) : 0;
+    if (th > 0.001) { // the walls flex out round their feet as the light bursts up
+      const hw = gf.w / 2, hd = gf.d / 2;
+      BX[1] = MM.chain(W, MM.T(0, 0, hd), MM.rx(th), MM.T(0, 0, -hd));
+      BX[2] = MM.chain(W, MM.T(0, 0, -hd), MM.rx(-th), MM.T(0, 0, hd));
+      BX[3] = MM.chain(W, MM.T(hw, 0, 0), MM.rz(-th), MM.T(-hw, 0, 0));
+      BX[4] = MM.chain(W, MM.T(-hw, 0, 0), MM.rz(th), MM.T(hw, 0, 0));
+    } else BX[1] = BX[2] = BX[3] = BX[4] = W;
+    if (rt < 0) BX[5] = W;
+    else if (rt < SHAKE) BX[5] = MM.chain(W, MM.T(0, 0.014 * sc * Math.abs(Math.sin(rt * 31)) * (rt / SHAKE), 0)); // the lid rattles
+    else {
+      const ls = (rt - SHAKE) / 0.8, h = gf.h;
+      BX[5] = ls >= 1 ? null : MM.chain(W, MM.T(0.25 * sc * ls, h + (0.02 + U.ease.out(ls)) * sc, 0), MM.rx(1.6 * ls), MM.rz(0.7 * ls), MM.T(0, -h, 0));
+    }
+    return W;
+  }
+
+  function drawBox(rd, gf, A) {
+    const W = boxMatrices(gf), rt = gf.rt, open = rt >= SHAKE;
+    // close up, a denser set of points, so the box doesn't fall apart into dots
+    const ppu = cam.f / Math.max(0.3, cam.dist - W[11]);
+    const pts = ppu > 250 ? gf.fine || (gf.fine = boxPoints(gf, 0.024 * Math.max(0.65, gf.sc))) : gf.pts;
+    const gl0 = (1 + gf.glow * 0.5 * (0.6 + 0.4 * Math.sin(time * 4))) * A;
+    const ls = open ? (rt - SHAKE) / 0.8 : 0, gone = (ls - 0.35) / 0.65; // the flying lid dissolves into sparks
+    // once open it glows inside: bright while the present comes out, then a soft glow that stays
+    const ig = !open || !gf.plan ? 0 : 0.2 + 0.8 * clamp((rt - SHAKE) / 0.1) * (rt < gf.plan.flaps + 0.6 ? 1 : Math.exp(-(rt - gf.plan.flaps - 0.6) * 1.1));
+    const inner = ig > 0 ? gf.inner.map((c, j) => lerp(c, [255, 236, 192][j], ig * 0.75)) : gf.inner, kIn = (0.62 + 0.55 * ig) / Math.max(1, gl0 / A);
+    for (const p of pts) {
+      const f = BX[p.part];
+      if (!f) continue;
+      let spark = false;
+      if (p.part === 5 && gone > 0) { if (p.fl < gone) continue; spark = p.fl < gone + 0.1; }
+      const X = f[0] * p.x + f[1] * p.y + f[2] * p.z + f[9], Y = f[3] * p.x + f[4] * p.y + f[5] * p.z + f[10], Z = f[6] * p.x + f[7] * p.y + f[8] * p.z + f[11];
+      const d = cam.dist - Z;
+      if (d < 0.25) continue;
+      const s = cam.f / d;
+      if (spark) { rd.plot(cam.cx + X * s, cam.cy - Y * s, d, G(p.fl > gone + 0.05 ? '*' : '·'), 255 * gl0, 236 * gl0, 180 * gl0); continue; }
+      let nx = f[0] * p.nx + f[1] * p.ny + f[2] * p.nz, ny = f[3] * p.nx + f[4] * p.ny + f[5] * p.nz, nz = f[6] * p.nx + f[7] * p.ny + f[8] * p.nz;
+      let c = p.c, rib = p.rib, kin = 1;
+      if (open && nz * d - nx * X - ny * Y < 0) { nx = -nx; ny = -ny; nz = -nz; c = inner; rib = false; kin = kIn; } // its inside
+      const dl = nx * LV[0] + ny * LV[1] + nz * LV[2];
+      const k = (0.3 + 0.62 * (dl > 0 ? dl : 0) + 0.18 * (nz > 0 ? nz : 0)) * fog(d) * gl0 * kin;
+      const gl = rib ? (k > 0.9 ? G('#') : G('=')) : DENSE[clamp(((k * 0.85 + p.fl * 0.25) * DENSE.length) | 0, 0, DENSE.length - 1)];
+      rd.plot(cam.cx + X * s, cam.cy - Y * s, d, gl, c[0] * k, c[1] * k, c[2] * k);
+    }
+    return W;
+  }
+
+  // light leaking from under the lid, sparks when it pops, light pouring up as it opens,
+  // sparkles drifting up from a box with nothing inside, sparkles swirling round a present as it rises
+  function drawOpening(rd, gf, W, P, md, A) {
+    const rt = gf.rt, sc = gf.sc, yb = gf.yOff;
+    if (rt < SHAKE + 0.25) {
+      const k = (rt < SHAKE ? Math.pow(rt / SHAKE, 2) : 1 - (rt - SHAKE) / 0.25) * A * 1.2;
+      const hw = gf.w / 2 + 0.014 * sc, hd = gf.d / 2 + 0.014 * sc, y = gf.h - 0.07 * sc, gl = G('=');
+      for (let u = -hw; u <= hw; u += 0.028) { plotM(rd, W, u, y, hd, gl, 255, 222, 150, k, -0.02); plotM(rd, W, u, y, -hd, gl, 255, 222, 150, k, -0.02); }
+      for (let v = -hd; v <= hd; v += 0.028) { plotM(rd, W, hw, y, v, gl, 255, 222, 150, k, -0.02); plotM(rd, W, -hw, y, v, gl, 255, 222, 150, k, -0.02); }
+    }
+    const ts = rt - SHAKE;
+    if (ts >= 0 && ts < 1.4) {
+      for (const sp of gf.sparks) {
+        if (ts > sp.life) continue;
+        const k = (1 - ts / sp.life) * A * 1.2, c = sp.w < 0.55 ? [255, 232, 170] : gf.rib;
+        plotM(rd, CM, gf.cx + sp.vx * ts, yb + gf.h + sp.vy * ts - 2.2 * sc * ts * ts, gf.cz + sp.vz * ts,
+          G(ts < 0.25 ? '*' : sp.w < 0.25 ? '✦' : '·'), c[0], c[1], c[2], k, -0.05);
+      }
+    }
+    const bt = rt - (P.flaps - 0.08);
+    if (bt > 0 && bt < 2.4) { // rays of light pour up out of the box
+      const grow = U.ease.out(clamp(bt / 0.5)), fade = 1 - clamp((bt - 1.3) / 1.1), base = yb + 0.12 * sc;
+      for (let j = 0; j < 26; j++) {
+        const an = j * 2.39996 + gf.a, ti = 0.1 + 0.32 * hash(j), L = (0.7 + 0.9 * hash(j + 40)) * sc * grow;
+        const dx = Math.sin(ti) * Math.cos(an), dy = Math.cos(ti), dz = Math.sin(ti) * Math.sin(an);
+        const x0 = gf.cx + dx * 0.15 * sc, z0 = gf.cz + dz * 0.15 * sc;
+        if (!project(x0, base, z0)) continue;
+        const ax = PX, ay = PY;
+        if (!project(x0 + dx * L, base + dy * L, z0 + dz * L)) continue;
+        const gl = slant(PX - ax, PY - ay), n = Math.max(4, Math.ceil(L / 0.05));
+        const fl = fade * A * 0.8 * (0.75 + 0.25 * Math.sin(time * 9 + j * 1.7));
+        for (let q = 1; q <= n; q++) {
+          const u = q / n;
+          if (!project(x0 + dx * L * u, base + dy * L * u, z0 + dz * L * u)) continue;
+          const k = (1 - u) * fl;
+          rd.plot(PX, PY, PZ + 0.15, gl, 255 * k, 238 * k, 190 * k);
+        }
+      }
+    }
+    if (!md) { // nothing inside: gold sparkles drift up out of it for a few seconds
+      const ht = rt - P.flaps, keep = (1 - clamp(gf.settle)) * (1 - clamp((ht - 3.5) / 1.5));
+      if (ht > 0 && keep > 0.01) {
+        for (let j = 0; j < 16; j++) {
+          const t0 = j * 0.17;
+          if (ht < t0) continue;
+          const t = (ht - t0) % 2.4, an = j * 2.39996 + gf.a, r = (0.1 + 0.35 * (t / 2.4)) * sc;
+          if (!project(gf.cx + Math.cos(an) * r + Math.sin(t * 2.2 + j) * 0.06 * sc, yb + gf.h * 0.9 + t * 0.5 * sc, gf.cz + Math.sin(an) * r)) continue;
+          const k = Math.min(1, t * 3) * (1 - t / 2.4) * A * keep * 1.6;
+          rd.plot(PX, PY, PZ - 0.02, G(j % 2 === 0 ? '✦' : '*'), 255 * k, 232 * k, 170 * k);
+        }
+      }
+    } else { // sparkles swirl up round the present as it rises
+      const st = rt - P.rise;
+      if (st > -0.1 && st < Models.RISE + 0.8) {
+        const fade = 1 - clamp((st - Models.RISE) / 0.8), bot = gf.h * 0.5, top = gf.h + (md.float + 0.45) * sc;
+        for (let j = 0; j < 18; j++) {
+          const u = (((st * 0.7 + j / 18) % 1) + 1) % 1, an = (j / 18) * TAU + st * 5 + u * 3, r = (0.55 - 0.2 * u) * sc;
+          if (!project(gf.cx + Math.cos(an) * r, yb + lerp(bot, top, u), gf.cz + Math.sin(an) * r)) continue;
+          const k = Math.sin(Math.PI * u) * fade * A * 1.1;
+          rd.plot(PX, PY, PZ, G(j % 3 === 0 ? '✦' : j % 3 === 1 ? '*' : '·'), 255 * k, 236 * k, 176 * k);
+        }
       }
     }
   }
+
+  // one model (models.js) at time t, placed by `root` (its own space → world), brightness k0, settled onto its box by st (0 … 1)
+  const MP = [0, 0, 0], PF = [];
+  // which of a model's points to draw when only 1 in n is wanted, worked out once per model: picked by
+  // golden-ratio steps through the list, so every face keeps its share. (Every n-th one would lose whole
+  // faces of models that make their front and back points in turns: the book's cover, the art case's lid.)
+  function thinned(md, n) {
+    const S = md.thin || (md.thin = []);
+    if (!S[n]) {
+      const out = [];
+      let u = 0;
+      for (let i = 0; i < md.pts.length; i++) { u += 0.6180339887498949; if (u >= 1) u -= 1; if (u * n < 1) out.push(i); }
+      S[n] = Int32Array.from(out);
+    }
+    return S[n];
+  }
+  function drawModel(rd, md, t, root, k0, st = 0) {
+    CMR = MM.mul(CM, root); MK = k0; curRD = rd;
+    const d0 = cam.dist - CMR[11];
+    if (d0 < 0.3) return;
+    const pose = md.pose(t, st);
+    for (let i = 0; i < pose.length; i++) PF[i] = pose[i] ? MM.mul(CMR, pose[i]) : null;
+    // far away there are more points than cells: draw only a half, a third or a quarter of them
+    const ppu = (cam.f / d0) * Math.hypot(root[0], root[3], root[6]);
+    const thin = ppu > 230 ? 1 : ppu > 120 ? 2 : ppu > 60 ? 3 : 4;
+    const glow = md.glow ? md.glow(t) : 0, def = md.deform, pts = md.pts;
+    const sel = thin > 1 ? thinned(md, thin) : null, count = sel ? sel.length : pts.length;
+    for (let j = 0; j < count; j++) {
+      const q = pts[sel ? sel[j] : j], f = PF[q.part];
+      if (!f) continue;
+      let x = q.x, y = q.y, z = q.z;
+      if (q.def && def) { def(q, t, MP); x = MP[0]; y = MP[1]; z = MP[2]; }
+      const X = f[0] * x + f[1] * y + f[2] * z + f[9], Y = f[3] * x + f[4] * y + f[5] * z + f[10], Z = f[6] * x + f[7] * y + f[8] * z + f[11];
+      const d = cam.dist - Z;
+      if (d < 0.25) continue;
+      let nx = f[0] * q.nx + f[1] * q.ny + f[2] * q.nz, ny = f[3] * q.nx + f[4] * q.ny + f[5] * q.nz, nz = f[6] * q.nx + f[7] * q.ny + f[8] * q.nz;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const mat = q.mat;
+      let r = q.r, g = q.g, b = q.b;
+      if (nz * d - nx * X - ny * Y < 0) { // seen from behind: solid things hide it, thin things show their other side
+        if (mat !== MAT.THIN && mat !== MAT.STROKE && mat !== MAT.METAL && mat !== MAT.PAPER) continue;
+        nx = -nx; ny = -ny; nz = -nz;
+        if (q.ci) { r = q.ci[0]; g = q.ci[1]; b = q.ci[2]; }
+      }
+      const dl = nx * LV[0] + ny * LV[1] + nz * LV[2];
+      let lum = 0.3 + 0.62 * (dl > 0 ? dl : 0) + 0.18 * (nz > 0 ? nz : 0), gl, sp = 0;
+      if (mat === MAT.GLOW) { gl = q.gl; lum = 1.05 + 0.15 * Math.sin(time * 3 + q.fl * 9); }
+      else if (mat === MAT.DARK) { gl = q.gl; lum = 1; }
+      else if (mat === MAT.STROKE) { // a stroke along the thing's grain, as it looks on screen
+        const sx = f[0] * q.dx + f[1] * q.dy + f[2] * q.dz, sy = f[3] * q.dx + f[4] * q.dy + f[5] * q.dz, sz = f[6] * q.dx + f[7] * q.dy + f[8] * q.dz;
+        gl = sx * sx + sy * sy < 0.12 * (sx * sx + sy * sy + sz * sz) ? G('·') : slant(sx, -sy);
+      } else if (mat === MAT.METAL) {
+        const h = nx * HV[0] + ny * HV[1] + nz * HV[2];
+        sp = h > 0 ? Math.pow(h, 22) : 0;
+        lum = 0.28 + 0.72 * (dl > 0 ? dl : 0) + 0.15 * (nz > 0 ? nz : 0);
+        gl = sp > 0.35 ? G('@') : ROUND[clamp(((lum * 0.8 + 0.15) * ROUND.length) | 0, 1, ROUND.length - 1)];
+      } else if (mat === MAT.SCALE) gl = ROUND[clamp(((lum * 0.75 + 0.18 + q.fl * 0.12) * ROUND.length) | 0, 1, ROUND.length - 1)];
+      else if (mat === MAT.PAPER) gl = PAPERG[clamp(((lum * 0.62 + q.fl * 0.18) * PAPERG.length) | 0, 1, PAPERG.length - 1)];
+      else gl = DENSE[clamp(((lum * 0.85 + q.fl * 0.2) * DENSE.length) | 0, 0, DENSE.length - 1)];
+      if (q.lit && glow > 0) { const w = glow * q.lit; lum += w * 0.7; r = lerp(r, 255, w * 0.35); g = lerp(g, 244, w * 0.35); b = lerp(b, 214, w * 0.35); }
+      const k = lum * k0, s = cam.f / d, ks = sp * k0;
+      rd.plot(cam.cx + X * s, cam.cy - Y * s, d, gl, r * k + 255 * ks, g * k + 248 * ks, b * k + 230 * ks);
+    }
+    if (md.extras) md.extras(t, plotRoot, pose, st);
+  }
+
+  // the fish's bubble of water: a ring, bright where the light catches it, and a few specks
+  function drawGlobe(rd, md, root, t, k0) {
+    const f = MM.mul(CM, root), d = cam.dist - f[11];
+    if (d < 0.3) return;
+    const s = cam.f / d, R = md.globe * Math.hypot(root[0], root[3], root[6]) * s;
+    const cx = cam.cx + f[9] * s, cy = cam.cy - f[10] * s;
+    const n = Math.max(24, Math.round((TAU * R) / (rd.cw * 0.85)));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU, ca = Math.cos(a), sa = Math.sin(a);
+      const hl = Math.pow(Math.max(0, Math.cos(a - 2.3)), 5);
+      const k = (0.4 + 0.75 * hl) * k0;
+      rd.plot(cx + ca * R, cy - sa * R, d, slant(-sa, -ca), 140 * k + 100 * hl * k0, 210 * k + 40 * hl * k0, 255 * k);
+    }
+    for (let i = 0; i < 5; i++) { // a glint on the front
+      const a = 2.05 + i * 0.13;
+      rd.plot(cx + Math.cos(a) * R * 0.8, cy - Math.sin(a) * R * 0.8, d - R / s, i === 2 ? G('✦') : slant(-Math.sin(a), -Math.cos(a)), 235 * k0, 250 * k0, 255 * k0);
+    }
+    for (let j = 0; j < 12; j++) { // specks drifting in the water
+      const a = j * 2.39996 + t * 0.15, r = Math.sqrt(hash(j + 7)) * R * 0.85;
+      const k = (0.18 + 0.12 * Math.sin(t * 1.3 + j)) * k0;
+      rd.plot(cx + Math.cos(a) * r, cy - Math.sin(a) * r * 0.9, d + 0.02, G('·'), 160 * k, 220 * k, 255 * k);
+    }
+  }
+
+  // where a present is: rising out of its box (scaled up, twirling), on show, or settled small on the open box
+  function modelRoot(gf, md, P) {
+    const e = clamp((gf.rt - P.rise) / Models.RISE), eo = U.ease.out(e), st = U.ease.inOut(clamp(gf.settle)), sc = gf.sc;
+    const scale = lerp(0.18, 1, U.ease.outBack(e)) * lerp(1, md.settleS, st) * sc;
+    const y = gf.yOff + lerp(lerp(gf.h * 0.4, gf.h + md.float * sc, eo), gf.h + md.settleY * sc, st);
+    return MM.chain(MM.T(gf.cx, y, gf.cz), MM.ry(Math.PI / 2 - gf.a - TAU * 0.6 * (1 - eo)), MM.S(scale));
+  }
+
+  function drawGifts(rd) {
+    if (gifts.alpha <= 0.01) return;
+    camMatrix();
+    for (let i = 0; i < gifts.list.length; i++) {
+      const gf = gifts.list[i];
+      if (!gf.shown) continue;
+      const A = gifts.alpha * (i === gifts.focus ? 1 : DIM);
+      const W = drawBox(rd, gf, A);
+      const P = gf.plan;
+      if (gf.rt < 0 || !P) continue;
+      const md = modelOf(gf), jk = jackOf(gf);
+      drawOpening(rd, gf, W, P, md, A);
+      if (jk && gf.rt >= P.jack && gf.rt - P.jack <= jk.end) {
+        drawModel(rd, jk, gf.rt - P.jack, MM.chain(MM.T(gf.cx, gf.yOff + 0.12 * gf.sc, gf.cz), MM.ry(Math.PI / 2 - gf.a), MM.S(gf.sc)), A);
+      }
+      if (md && gf.rt >= P.rise) {
+        const e = clamp((gf.rt - P.rise) / Models.RISE), t = gf.rt - P.rise;
+        const k0 = A * Math.min(1, 0.3 + e * 2.5) * (1 + 0.6 * Math.max(0, 1 - e * 2.5)); // it comes out in a flash of light
+        const root = modelRoot(gf, md, P);
+        if (md.globe) drawGlobe(rd, md, root, t, k0);
+        drawModel(rd, md, t, root, k0, clamp(gf.settle));
+      }
+    }
+  }
+
   function dropGift(i) {
     const gf = gifts.list[i];
     if (!gf) return;
     gf.shown = true;
     gf.drop = 0;
+    gf.rt = -1; gf.plan = null; gf.settle = 0;
   }
-  function focusGift(i) {
-    gifts.list.forEach((gf, j) => Tween.to(gf, { glow: j === i ? 1 : 0 }, 600));
+  function focusGift(i, instant) {
+    gifts.list.forEach((gf, j) => { if (instant) gf.glow = j === i ? 1 : 0; else Tween.to(gf, { glow: j === i ? 1 : 0 }, 600); });
     if (i < 0 || !gifts.list[i]) {
       cam.focusYaw = null;
       Tween.to(cam, Object.assign({}, HOME), 1800);
       return;
     }
-    const target = Math.PI / 2 - gifts.list[i].a;
+    const gf = gifts.list[i], target = Math.PI / 2 - gf.a;
     cam.focusYaw = target + TAU * Math.round((cam.yaw - target) / TAU);
-    Tween.to(cam, Object.assign({}, gifts.list[i].small ? PET_VIEW : GIFT_VIEW), 1800);
+    const v = Object.assign({}, gf.small ? PET_VIEW : GIFT_VIEW);
+    if (instant) { cam.yaw = cam.focusYaw; Object.assign(cam, v); } else Tween.to(cam, v, 1800);
+  }
+
+  /* ---- the reveal, for director.js ---- */
+  // start opening gift i; returns the moments the story should wait for, and whether a present comes out
+  function openGift(i) {
+    const gf = gifts.list[i];
+    if (!gf) return { beats: [], model: false };
+    gf.shown = true; gf.drop = 1;
+    gf.plan = planFor(gf); gf.rt = 0; gf.ci = 0; gf.settle = 0;
+    gifts.focus = i;
+    return { beats: gf.plan.beats.slice(), model: !!modelOf(gf), jack: gf.plan.jackBeats };
+  }
+  const giftClock = (i) => (gifts.list[i] ? gifts.list[i].rt : -1);
+  function fireCues(gf, lastOnly) {
+    const C = gf.plan.cues;
+    let skipped = null;
+    while (gf.ci < C.length && C[gf.ci][0] <= gf.rt) {
+      if (lastOnly) skipped = C[gf.ci]; else if (gifts.onCue) gifts.onCue(C[gf.ci][1], C[gf.ci][2]);
+      gf.ci++;
+    }
+    if (skipped && gifts.onCue) gifts.onCue(skipped[1], skipped[2]);
+  }
+  // jump gift i's opening ahead to time t (a tap skipped ahead): only the last sound passed plays
+  function giftSeek(i, t) {
+    const gf = gifts.list[i];
+    if (!gf || !gf.plan || gf.rt < 0 || t <= gf.rt) return;
+    gf.rt = t;
+    fireCues(gf, true);
+  }
+  // the camera moves in so the present (or, with a tease, the box and the sign on its spring) fills the middle of the screen
+  function giftFrame(gf, phase) {
+    const md = modelOf(gf), sc = gf.sc;
+    let Y, h, w, low = 0; // low: the lowest thing that should stay in view (the box's foot, or its rim)
+    if (phase === 'jack') {
+      if (!jackOf(gf)) return null;
+      Y = 0.58 * sc; h = 1.3 * sc; w = 1.2 * sc;
+    } else if (phase === 'box') {
+      Y = 0.62 * sc; h = 1.15 * sc; w = 1.3 * sc;
+    } else {
+      if (!md) return null;
+      Y = gf.h + (md.float + (md.frame.cy || 0)) * sc; h = md.frame.h * sc; w = md.frame.w * sc; low = gf.h * 0.45;
+    }
+    const P = 0.14;
+    let dm = Math.max((cam.f * h) / (0.4 * H), (cam.f * w) / (0.82 * W)), cy = 0.56 * H;
+    if (cam.lift > 0) { // a portrait phone: fit it between the title (and role) and the chapter rail
+      const top = 0.33 * H, bottom = 0.89 * H - 106, span = h / 2 + Math.max(0.05, Y - low);
+      const s = Math.min((0.82 * W) / w, (bottom - top) / span);
+      dm = cam.f / s;
+      cy = top + (h / 2) * s + Math.max(0, bottom - top - span * s) / 2;
+    }
+    return { dist: dm + gf.R / Math.cos(P), ty: Y - gf.R * Math.tan(P), pitch: P, cyF: cy / H + cam.lift };
+  }
+  function frameGift(i, ms = 2200, phase) {
+    const v = gifts.list[i] && giftFrame(gifts.list[i], phase);
+    if (!v) return;
+    if (ms > 0) Tween.to(cam, v, ms); else Object.assign(cam, v);
+  }
+  function settleGift(i, ms = 1400) { if (gifts.list[i]) Tween.to(gifts.list[i], { settle: 1 }, ms); }
+  // every gift before `upTo` already open, its present settled on it (skipping ahead past the gifts)
+  function openAllGifts(upTo = Infinity) {
+    gifts.list.forEach((gf, i) => {
+      if (i >= upTo) return;
+      gf.shown = true; gf.drop = 1; gf.plan = planFor(gf);
+      gf.rt = gf.plan.end + 30; gf.ci = gf.plan.cues.length; gf.settle = 1;
+    });
+  }
+  // for testing: gift i frozen t seconds into its opening, with the camera and spotlight where they'd be
+  function showGiftAt(i, t) {
+    const gf = gifts.list[i];
+    if (!gf) return;
+    openGift(i);
+    gf.rt = Math.max(0, t); gf.ci = gf.plan.cues.length;
+    gifts.freeze = true;
+    focusGift(i, true);
+    // the camera's path, as director.js moves it: in to the jack, then up to the present
+    const vj = giftFrame(gf, 'jack'), vm = giftFrame(gf), nj = gf.plan.jackBeats;
+    const toward = (v, e) => { if (v) for (const k in v) cam[k] = lerp(cam[k], v[k], U.ease.inOut(clamp(e))); };
+    toward(vj || vm || giftFrame(gf, 'box'), t / 2.2);
+    if (vj && vm) toward(vm, (t - gf.plan.beats[nj - 1]) / 2.0);
+    spot.k = U.ease.inOut(clamp(t / 1.2));
+  }
+  function updateGifts(dt) {
+    for (const gf of gifts.list) {
+      if (gf.shown && gf.drop < 1) gf.drop = Math.min(1, gf.drop + dt / 1.1);
+      if (gf.rt < 0 || !gf.plan || gifts.freeze) continue;
+      gf.rt += dt;
+      fireCues(gf, false);
+    }
   }
 
   /* ---------- heart (the finale) ---------- */
@@ -950,7 +1382,7 @@ const World = (() => {
     cam.cy = H * (cam.cyF - cam.lift);
     tree.glow = Math.max(0, tree.glow - dt * 0.8);
     updateSnow(dt);
-    for (const gf of gifts.list) if (gf.shown && gf.drop < 1) gf.drop = Math.min(1, gf.drop + dt / 1.1);
+    updateGifts(dt);
     if (heart.on) heart.t += dt;
     if (mosaic.on) mosaic.t += dt;
   }
@@ -959,6 +1391,7 @@ const World = (() => {
   function draw(rd, t) {
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
+    DIM = 1 - 0.7 * spot.k;
     drawStars(rd);
     drawShootingStar(rd, dt);
     drawFloor(rd);
@@ -981,7 +1414,8 @@ const World = (() => {
     star.on = 0; star.alpha = 1;
     lights.progress = 0; lights.alpha = 1;
     snow.amount = 0; snow.accum = 0; snow.alpha = 1;
-    gifts.alpha = 1; gifts.list.forEach((g) => { g.shown = false; g.drop = 1; g.glow = 0; });
+    gifts.alpha = 1; gifts.focus = -1; gifts.freeze = false; spot.k = 0;
+    gifts.list.forEach((g) => { g.shown = false; g.drop = 1; g.glow = 0; g.rt = -1; g.plan = null; g.ci = 0; g.settle = 0; });
     heart.on = false; heart.parts = [];
     mosaic.on = false; mosaic.cells = [];
     hearts.list = [];
@@ -996,11 +1430,12 @@ const World = (() => {
   }
 
   return {
-    TREE_H, HOME, cam, floor, seed, tree, star, lights, snow, gifts, build: B,
+    TREE_H, HOME, cam, floor, seed, tree, star, lights, snow, gifts, spot, build: B,
     heart: { begin: heartBegin, burst: () => { heart.burstAt = heart.t; }, reset: () => { heart.on = false; heart.parts = []; } },
     mosaic: Object.assign(mosaic, { begin: mosaicBegin, reveal: mosaicReveal, stop: () => { mosaic.on = false; mosaic.cells = []; } }),
     hearts: { emit: emitHearts },
     flash: () => { tree.glow = 1; },
     init, resize, update, draw, reset, setHand, drag, focusGift, dropGift,
+    openGift, giftClock, giftSeek, frameGift, settleGift, openAllGifts, showGiftAt, warmGifts,
   };
 })();

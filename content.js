@@ -70,38 +70,51 @@ window.GIFT = {
 
   // One gift + name card each, revealed in this order in the "gifts" chapter.
   // color = the gift box, ribbon = the ribbon and bow.
+  // gift = what's inside. The box opens and the present comes out as a 3D model:
+  //   model: "pen" · "fish" · "artset" · "book" · "clapper" · "bone" · "ball"   ("" = nothing: the box just opens with light)
+  //   label: a short line about the present, shown before your message ("" = none)
+  //   cover: words on the book's cover ("" = just its gold decoration)
+  //   slate: the word chalked across the clapperboard
+  //   tease: up to two words that pop out first, like a jack-in-the-box (the second is on the back of the sign)
   members: [
     {
       name: "Maritess Reyes", role: "Mother", color: "#e8566c", ribbon: "#f6d38b",
+      gift: { model: "pen", label: "" },
       line: "You are a very strong mother. Thank you for the warmest welcome tita! ",
     },
     {
       name: "Ritchie Reyes", role: "Father", color: "#3f6fd8", ribbon: "#f6d38b",
+      gift: { model: "fish", label: "An eye-catching fish for your aquarium" },
       line: "Thank you for your trust and kindness And you keep rocking tito Chie Galing galing!",
     },
     {
       name: "Charla Reyes", role: "Twin · My best friend and **tu** ***e", color: "#b98cff", ribbon: "#ffffff",
+      gift: { tease: ["Me", "XD"], model: "artset", label: "" },
       line: "Thank you talaga Charl! Gift ka talaga ni God sakin!",
     },
     {
       name: "Chelsea Reyes", role: "Twin", color: "#b98cff", ribbon: "#f6d38b",
+      gift: { model: "book", cover: "", label: "" },
       line: "Thank you Chelsea! Kahit di man tayo lagi nag daldalan, just know that I appreciate you! ",
     },
     {
       name: "Alaina Reyes", role: "The youngest · Tenten", color: "#4fd1a1", ribbon: "#ff8fb1",
+      gift: { model: "clapper", slate: "TENTEN", label: "" },
       line: "10 out of 10 mga luto mo Tenten! Keep it up!",
     },
   ],
 
   // The dogs get their own little gifts (smaller boxes at the front of the tree),
-  // revealed after the family. Remove an entry to remove that gift.
+  // revealed after the family, with a present each (same "gift" fields as above). Remove an entry to remove that gift.
   pets: [
     {
       name: "Cashew", role: "🐾 Good dog", color: "#e0a96d", ribbon: "#e8566c",
+      gift: { model: "bone", label: "" },
       line: "A little something for you too, Cashew. Merry Christmas little one!",
     },
     {
       name: "Cassie", role: "🐾 Good dog", color: "#ff8fb1", ribbon: "#ffffff",
+      gift: { model: "ball", label: "" },
       line: "And one for you, Cassie. Merry Christmas little big one!",
     },
   ],

@@ -15,11 +15,21 @@ description: Edit what the Reyes Family Christmas gift says and does — titles,
 | `photo` | Path of the family picture (see the `family-photo` skill) |
 | `intro.title / line / kicker` | Start screen (glyph title + subtitle) |
 | `chapters[]` | The story, in suggested order. Each: `id`, `gesture`, `label`, `hint`, `title`, `line` |
-| `members[]` | One gift + name card each, in reveal order: `name`, `role`, `line`, `color`, `ribbon` |
+| `members[]` | One gift + name card each, in reveal order: `name`, `role`, `line`, `color`, `ribbon`, `gift` (what's inside, below) |
 | `pets[]` | The dogs' little gifts (Cashew, Cassie), same fields, revealed after the family; they sit side by side at the front of the tree |
 | `finale` | Main message: `title` (glyph), `family` (serif), `signature` (handwriting), `line` (credits) |
 | `secret` | Hidden 🤟 message: `enabled`, `gesture`, `title`, `line` |
 | `settings` | `music`, `volume`, `holdMs`, `cardSeconds`, `autoRotate` |
+
+### What's inside each gift (`gift`)
+The box shakes, the lid pops off and the present rises out as a 3D glyph model, then `label` (if any) and the person's `line` appear as subtitles, and the story moves on to the next gift.
+- `model`: `"pen"` (Maritess, a writer: a fountain pen that writes loops and a star), `"fish"` (Ritchie), `"artset"` (Charla), `"book"` (Chelsea: a plain hardcover, Juric said it needn't be a Bible), `"clapper"` (Tenten: she loves filming and is taking a creative course), `"bone"` (Cashew) and `"ball"` (Cassie, a tennis ball) for the dogs, or `""` = the box just opens with light and gold sparkles. No hearts come out of the boxes (Juric asked for that). Any other present needs a new model in `js/models.js` (`glyph-scenes` skill).
+- `label`: one short line about the present, shown before the message (`""` = none). Juric's words only.
+- `cover`: words on the book's cover (`""` = just its gold ornament; two or more words split over two lines, keep it to 1–3 short words).
+- `slate`: the word chalked across the top of the clapperboard (Tenten: `"TENTEN"`; one short word reads best, longer ones shrink to fit). The boxes below always say roll A, scene 1, take 1.
+- `tease`: up to two short words on a jack-in-the-box sign that springs out first, the second on its back (Charla: `["Me", "XD"]`); then it ducks back and the real present comes out. Keep each ≤ ~6 characters.
+- Each reveal takes ~3–10 s before the subtitles (the tease adds ~5 s); the label shows 2.6–4.2 s, the message for `max(cardSeconds, reading time)`.
+- Check a change with `?gift=<i>` (plays it) or `?gift=<i>&at=<seconds>` (freezes a moment), see `preview-and-test`.
 
 ### Rules that keep it working
 - **Never change a chapter `id`** (`tree`, `star`, `lights`, `snow`, `gifts`, `heart`) — the id selects the visual effect in `js/director.js` (`SCRIPTS`). Reordering the array only changes the *suggested* order and the rail/keys 1–6.

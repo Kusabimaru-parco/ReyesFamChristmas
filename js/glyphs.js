@@ -6,14 +6,20 @@
    cell (a z-buffer). render() then draws every filled cell with
    its glyph in its colour, plus a soft bloom glow.
 
-   How colouring stays fast: glyphs are stamped in white from a
-   pre-drawn atlas, then a tiny cols×rows colour image is
-   stretched over them with 'source-in' compositing.
+   How it stays fast: every lit cell's glyph is copied out of a
+   pre-drawn atlas, already in its colour, into one pixel buffer
+   that goes to the screen with a single putImageData. (One
+   drawImage per cell cost ~4 µs each: a close-up with 7,500 lit
+   cells took ~30 ms a frame; this takes ~4 ms, same pixels.)
+   If that buffer can't be made, the old way is used: glyphs
+   stamped in white, then a tiny cols×rows colour image stretched
+   over them with 'source-in' compositing.
    ========================================================= */
 const Glyphs = (() => {
   const CHARS = [...' .,:;\'"`-~=+*^!?|/\\()[]{}<>_#%&@$0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ•·★✦❄♥◆○●'];
   const IDX = {};
   CHARS.forEach((c, i) => { IDX[c] = i; });
+  const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1; // pixels are written as 0xAABBGGRR
   const SCRAMBLE = [...'#%&@$*+=<>/\\|{}[]()?!0123456789ABCDEFGHKMNRSXZ'].map((c) => IDX[c]);
 
   class Renderer {
@@ -55,6 +61,13 @@ const Glyphs = (() => {
       this.bloom.width = Math.max(1, Math.round(W / 3));
       this.bloom.height = Math.max(1, Math.round(H / 3));
       this.bg = null;
+      this.px = null;
+      if (LITTLE_ENDIAN) {
+        try {
+          this.px = new ImageData(this.mask.width, this.mask.height);
+          this.px32 = new Uint32Array(this.px.data.buffer);
+        } catch (e) { this.px = null; } // too big for memory: draw cell by cell instead
+      }
       this.buildAtlas();
     }
 
@@ -81,6 +94,12 @@ const Glyphs = (() => {
         x.fillText(c, 0, 0);
         x.restore();
       }
+      // the glyphs' coverage (white text, so alpha is all we need) for the pixel-buffer path
+      try {
+        const d = x.getImageData(0, 0, a.width, a.height).data, al = new Uint8Array(a.width * a.height);
+        for (let i = 0; i < al.length; i++) al[i] = d[i * 4 + 3];
+        this.atlasA = al;
+      } catch (e) { this.atlasA = null; }
     }
 
     clear() {
@@ -129,25 +148,46 @@ const Glyphs = (() => {
       ctx.fillStyle = this.bg;
       ctx.fillRect(0, 0, CW, CH);
 
-      // 1) stamp white glyphs
-      m.globalCompositeOperation = 'source-over';
-      m.clearRect(0, 0, this.mask.width, this.mask.height);
-      let n = 0;
-      for (let r = 0, i = 0; r < rows; r++) {
-        const y = r * ch;
-        for (let c = 0; c < cols; c++, i++) {
-          const gi = g[i];
-          if (gi !== 0) { m.drawImage(A, gi * cw, 0, cw, ch, c * cw, y, cw, ch); n++; }
+      if (this.px && this.atlasA) {
+        // 1+2) copy each lit cell's glyph, in its colour, into one buffer
+        const out = this.px32, AA = this.atlasA, AW = A.width, MW = this.mask.width, cd = this.cdata;
+        out.fill(0);
+        let n = 0;
+        for (let r = 0, i = 0; r < rows; r++) {
+          const row0 = r * ch * MW;
+          for (let c = 0; c < cols; c++, i++) {
+            const gi = g[i];
+            if (gi === 0) continue;
+            n++;
+            const p = i << 2, col = cd[p] | (cd[p + 1] << 8) | (cd[p + 2] << 16);
+            for (let y = 0, o = row0 + c * cw, s = gi * cw; y < ch; y++, o += MW, s += AW) {
+              for (let x = 0; x < cw; x++) { const al = AA[s + x]; if (al) out[o + x] = col | (al << 24); }
+            }
+          }
         }
-      }
-      this.count = n;
+        this.count = n;
+        m.putImageData(this.px, 0, 0);
+      } else {
+        // 1) stamp white glyphs
+        m.globalCompositeOperation = 'source-over';
+        m.clearRect(0, 0, this.mask.width, this.mask.height);
+        let n = 0;
+        for (let r = 0, i = 0; r < rows; r++) {
+          const y = r * ch;
+          for (let c = 0; c < cols; c++, i++) {
+            const gi = g[i];
+            if (gi !== 0) { m.drawImage(A, gi * cw, 0, cw, ch, c * cw, y, cw, ch); n++; }
+          }
+        }
+        this.count = n;
 
-      // 2) colour them
-      this.cctx.putImageData(this.colorData, 0, 0);
-      m.globalCompositeOperation = 'source-in';
-      m.imageSmoothingEnabled = false;
-      m.drawImage(this.colorCanvas, 0, 0, cols * cw, rows * ch);
-      m.globalCompositeOperation = 'source-over';
+        // 2) colour them
+        this.cctx.putImageData(this.colorData, 0, 0);
+        m.globalCompositeOperation = 'source-in';
+        m.imageSmoothingEnabled = false;
+        m.drawImage(this.colorCanvas, 0, 0, cols * cw, rows * ch);
+        m.globalCompositeOperation = 'source-over';
+      }
 
       // 3) composite + bloom
       ctx.drawImage(this.mask, 0, 0);

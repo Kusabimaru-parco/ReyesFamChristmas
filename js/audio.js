@@ -208,10 +208,113 @@ const Sound = (() => {
     }
   }
 
+  // the gift opening: the lid pops, a jack-in-the-box springs out and giggles, the fish blows bubbles
+  function blip(f0, f1, t, dur, gain, type = 'sine') {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.6);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(sfx);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+    return o;
+  }
+  function pop() {
+    if (!ac) return;
+    const t = now();
+    blip(380, 1400, t, 0.12, 0.16);
+    bell(mtof(96), t + 0.03, { gain: 0.05, dur: 0.9, dest: sfx });
+  }
+  // a tennis ball hitting the box: a hollow "pok" and a soft thud, quieter each bounce (level 0 … 1)
+  function bounce(level = 1) {
+    if (!ac) return;
+    const t = now(), k = Math.max(0.05, Math.min(1, level));
+    blip(620, 280, t, 0.08, 0.12 * k, 'sine');
+    blip(1250, 900, t, 0.03, 0.03 * k, 'triangle');
+    thump(0.2 * k);
+  }
+  function boing() {
+    if (!ac) return;
+    const t = now(), o = blip(170, 360, t, 0.7, 0.13, 'triangle');
+    o.frequency.cancelScheduledValues(t);
+    o.frequency.setValueAtTime(170, t);
+    o.frequency.exponentialRampToValueAtTime(360, t + 0.09);
+    o.frequency.exponentialRampToValueAtTime(240, t + 0.6);
+    const lfo = ac.createOscillator(), lg = ac.createGain(); // the spring's wobble
+    lfo.frequency.value = 16;
+    lg.gain.setValueAtTime(45, t);
+    lg.gain.exponentialRampToValueAtTime(1, t + 0.65);
+    lfo.connect(lg); lg.connect(o.frequency);
+    lfo.start(t);
+    lfo.stop(t + 0.72);
+  }
+  function giggle() {
+    if (!ac) return;
+    const t = now();
+    [91, 88, 91, 86, 89].forEach((n, i) => blip(mtof(n), mtof(n - 3), t + i * 0.11, 0.09, 0.05, 'triangle'));
+  }
+  function bloop() {
+    if (!ac) return;
+    const t = now();
+    [0, 0.16, 0.3].forEach((d, i) => blip(300 + i * 120, (300 + i * 120) * 2.4, t + d, 0.12, 0.07));
+  }
+  // a short burst of the noise buffer through a band-pass filter, shaped by `env(gainNode, t)`; returns the filter
+  function hiss(t, dur, freq, q, env) {
+    const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noiseBuf;
+    src.loop = dur > 1.5;
+    bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+    g.gain.setValueAtTime(0.0001, t);
+    env(g.gain, t);
+    src.connect(bp); bp.connect(g); g.connect(sfx);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + dur + 0.05);
+    return bp;
+  }
+  // the pen's cap coming off: a small, bright click
+  function click() {
+    if (!ac) return;
+    const t = now();
+    blip(3400, 2300, t, 0.03, 0.06, 'square');
+    blip(1800, 1500, t + 0.012, 0.04, 0.04);
+  }
+  // a nib scratching across paper for `dur` seconds, in little strokes
+  function scribble(dur = 3) {
+    if (!ac) return;
+    hiss(now(), dur + 0.15, 4200, 0.9, (g, t) => {
+      for (let x = t; x < t + dur;) {
+        const len = 0.1 + Math.random() * 0.2;
+        g.linearRampToValueAtTime(0.05 + Math.random() * 0.04, x + len * 0.35);
+        g.linearRampToValueAtTime(0.008, x + len);
+        x += len;
+      }
+      g.linearRampToValueAtTime(0.0001, t + dur + 0.12);
+    });
+  }
+  // the clapperboard snapping shut: a sharp wooden clack
+  function clack() {
+    if (!ac) return;
+    const t = now();
+    hiss(t, 0.12, 2300, 1.2, (g) => { g.exponentialRampToValueAtTime(0.45, t + 0.002); g.exponentialRampToValueAtTime(0.0001, t + 0.1); });
+    blip(1150, 760, t, 0.08, 0.12, 'triangle');
+    thump(0.2);
+  }
+  // a page turning over
+  function flip() {
+    if (!ac) return;
+    const t = now();
+    const bp = hiss(t, 0.36, 700, 0.8, (g) => { g.exponentialRampToValueAtTime(0.05, t + 0.06); g.exponentialRampToValueAtTime(0.0001, t + 0.34); });
+    bp.frequency.setValueAtTime(700, t);
+    bp.frequency.exponentialRampToValueAtTime(3000, t + 0.25);
+  }
+
   function setMuted(m) {
     muted = m;
     if (ac) master.gain.setTargetAtTime(m ? 0 : vol, ac.currentTime, 0.12);
   }
 
-  return { init, startMusic, chime, sparkle, arp, whoosh, thump, drop, swell, setMuted, get muted() { return muted; } };
+  return { init, startMusic, chime, sparkle, arp, whoosh, thump, drop, swell, pop, boing, giggle, bloop, click, scribble, clack, flip, bounce, setMuted, get muted() { return muted; } };
 })();

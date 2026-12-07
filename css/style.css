@@ -248,6 +248,7 @@ kbd {
   #cam { width: 110px; left: 10px; bottom: auto; top: 46px; }
   #brand { display: none; }
   #hint, #toast { font-size: 11px; white-space: normal; text-align: center; width: max-content; max-width: 92vw; }
+  #role { white-space: normal; text-align: center; width: max-content; max-width: 92vw; letter-spacing: .14em; padding-left: calc(12px + .14em); line-height: 1.55; border-radius: 14px; }
   #help li { grid-template-columns: 34px 1fr 24px; }
   #help li span:nth-of-type(2) { display: none; }
 }

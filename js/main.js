@@ -101,6 +101,7 @@
     const p = new URLSearchParams(location.search);
     if (p.has('debug')) dbg.classList.add('show');
     if (p.has('build')) Director.previewBuild(Number(p.get('build')) || 0);
+    else if (p.has('gift')) Director.previewGift(Number(p.get('gift')) || 0, !p.has('at') ? null : p.get('at') === 'end' ? Infinity : Number(p.get('at')) || 0);
     else if (p.get('scene')) Director.jumpTo(p.get('scene'));
   });
 

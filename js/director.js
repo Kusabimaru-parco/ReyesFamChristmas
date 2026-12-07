@@ -88,6 +88,47 @@ const Director = (() => {
     Sound.sparkle();
   }
 
+  // wait until gift i's opening reaches moment t (a tap skips straight there)
+  async function until(run, i, t) {
+    const left = t - World.giftClock(i);
+    if (left > 0.03) await run.wait(left * 1000);
+    World.giftSeek(i, t);
+  }
+
+  // One gift: it drops in, the name and role appear, it opens (world.js) and the present comes
+  // out (models.js), then the line about the present (gift.label) and the message.
+  async function giftReveal(run, i, m) {
+    clearText();
+    World.focusGift(i);
+    await run.wait(1300);
+    World.dropGift(i);
+    Sound.drop();
+    await run.wait(650);
+    Titles.show(String(m.name || '').toUpperCase(), { color: m.color, maxH: 0.085 });
+    Sound.sparkle();
+    await run.wait(700);
+    if (m.role) Say.role(m.role);
+    await run.wait(1000);
+    const R = World.openGift(i);
+    Tween.to(World.spot, { k: 1 }, 1200);
+    // the camera moves in: to the box and the sign on its spring first if it has a tease, then up to the present
+    World.frameGift(i, 2200, R.jack ? 'jack' : R.model ? '' : 'box');
+    for (let b = 0; b < R.beats.length; b++) {
+      await until(run, i, R.beats[b]);
+      if (R.jack && b === R.jack - 1 && R.model) World.frameGift(i, 2000);
+    }
+    const g = m.gift || {};
+    if (g.label) {
+      Say.caption(g.label);
+      await run.wait(U.clamp(readMs(g.label), 2600, 4200));
+    }
+    if (m.line) Say.caption(m.line);
+    await run.wait(Math.max(SET.cardSeconds * 1000, readMs(m.line)));
+    World.settleGift(i);
+    Tween.to(World.spot, { k: 0 }, 1200);
+  }
+  const giftPeople = () => [...(C.members || []), ...(C.pets || [])]; // family first, then the dogs' little gifts
+
   function finaleLayout() {
     const W = innerWidth, H = innerHeight;
     const top = H * 0.33, bottom = H * 0.77;
@@ -137,28 +178,14 @@ const Director = (() => {
     async gifts(run, ch) {
       clearText();
       World.cam.auto = false;
+      World.warmGifts(); // build the presents now, while the title shows
       Sound.chime();
       if (ch.title) Titles.show(ch.title);
       await run.wait(800);
       if (ch.line) Say.caption(ch.line);
       await run.wait(2800);
-      const M = [...(C.members || []), ...(C.pets || [])]; // family first, then the dogs' little gifts
-      for (let i = 0; i < M.length; i++) {
-        const m = M[i];
-        clearText();
-        World.focusGift(i);
-        await run.wait(1300);
-        World.dropGift(i);
-        Sound.drop();
-        await run.wait(650);
-        Titles.show(String(m.name || '').toUpperCase(), { color: m.color, maxH: 0.085 });
-        Sound.sparkle();
-        await run.wait(700);
-        if (m.role) Say.role(m.role);
-        await run.wait(500);
-        if (m.line) Say.caption(m.line);
-        await run.wait(Math.max(SET.cardSeconds * 1000, readMs(m.line)));
-      }
+      const M = giftPeople();
+      for (let i = 0; i < M.length; i++) await giftReveal(run, i, M[i]);
       clearText();
       World.focusGift(-1);
       World.cam.auto = true;
@@ -391,6 +418,7 @@ const Director = (() => {
   async function init() {
     buildUI();
     World.init(C.members, SET, C.pets);
+    World.gifts.onCue = (name, arg) => { if (typeof Sound[name] === 'function') Sound[name](arg); };
     Hands.setAccept(acceptMs);
     Hands.onGesture(onGesture);
     await loadPhoto();
@@ -448,7 +476,7 @@ const Director = (() => {
       if (c === 'star') World.star.on = 1;
       if (c === 'lights') World.lights.progress = 1;
       if (c === 'snow') { World.snow.amount = 1; World.snow.accum = 0.5; }
-      if (c === 'gifts') World.gifts.list.forEach((g) => { g.shown = true; g.drop = 1; });
+      if (c === 'gifts') World.openAllGifts();
     }
   }
 
@@ -478,6 +506,37 @@ const Director = (() => {
     $('start').style.display = 'none';
   }
 
+  // for testing: ?gift=2 plays the third gift's opening (the gifts before it already open);
+  // ?gift=2&at=7 freezes it 7 seconds after it starts to open, with its name, role and words;
+  // ?gift=2&at=end shows it afterwards, open, its present settled on it
+  function previewGift(i, at) {
+    const M = giftPeople(), m = M[i];
+    if (!m) return;
+    if (S.mode === 'intro') begin(false);
+    Tween.killAll();
+    prepare(Math.max(0, C.chapters.findIndex((c) => c.id === 'gifts')), true);
+    World.warmGifts();
+    World.openAllGifts(i);
+    World.cam.auto = false;
+    S.busy = true;
+    updateUI();
+    $('start').style.display = 'none';
+    if (at == null) {
+      const run = runner();
+      giftReveal(run, i, m)
+        .catch((e) => { if (!(e instanceof Cancel)) console.error(e); })
+        .finally(() => { if (run.ok()) { S.busy = false; updateUI(); } });
+      return;
+    }
+    Titles.clear();
+    if (at === Infinity) { World.openAllGifts(i + 1); World.focusGift(i, true); return; }
+    World.showGiftAt(i, at);
+    Titles.show(String(m.name || '').toUpperCase(), { color: m.color, maxH: 0.085 });
+    if (m.role) Say.role(m.role);
+    const g = m.gift || {}, R = World.giftClock(i), last = World.gifts.list[i].plan.end;
+    if (R >= last) Say.caption(g.label && R < last + 3 ? g.label : m.line);
+  }
+
   function relayout() {
     if (S.mode !== 'finale') return;
     const L = finaleLayout();
@@ -488,7 +547,7 @@ const Director = (() => {
   }
 
   return {
-    S, SET, EMOJI, init, begin, next, trigger, playIndex, reset, relayout, toast, jumpTo, previewBuild,
+    S, SET, EMOJI, init, begin, next, trigger, playIndex, reset, relayout, toast, jumpTo, previewBuild, previewGift,
     get mode() { return S.mode; },
   };
 })();

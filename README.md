@@ -15,6 +15,8 @@ A small interactive Christmas gift and thank-you from Juric. A Christmas tree ma
 | ✨ | 🤟 "I love you" sign | a hidden message |
 
 Hold each gesture for a moment. Move your hand left and right to turn the tree.
+**Watching together?** Only the person nearest the camera steers (their hands show gold in the little camera preview; everyone else's are ignored). Stand about 1–1.5 m from the camera with the family a step behind; to hand over, just step forward. For "both hands open", hold them about shoulder-width apart; for the heart, touch your index fingertips and thumb tips together.
+
 **No camera?** Tap the screen or press **→**. Keys 1–6 jump to a chapter, **R** starts over, **M** turns sound on/off, **F** goes full screen and **H** opens the help.
 
 ## Make it yours

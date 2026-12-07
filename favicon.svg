@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- the gift's tree as a tab icon: three green tiers, a gold star, a few lights, on the night-blue of the scene -->
+  <rect width="64" height="64" rx="14" fill="#0b1020"/>
+  <rect x="28.5" y="50" width="7" height="8" rx="1.5" fill="#7a4a2a"/>
+  <path d="M32 15 L46 31 H39 L50 43 H41 L53 54 H11 L23 43 H14 L25 31 H18 Z" fill="#2f9e5b"/>
+  <path d="M32 15 L46 31 H39 L50 43 H41 L53 54 H32 Z" fill="#23804a"/>
+  <circle cx="27" cy="34" r="2.2" fill="#ff5d73"/>
+  <circle cx="38" cy="40" r="2.2" fill="#f6d38b"/>
+  <circle cx="24" cy="47" r="2.2" fill="#6fb8ff"/>
+  <circle cx="41" cy="50" r="2.2" fill="#ff5d73"/>
+  <circle cx="33" cy="26" r="1.8" fill="#6fb8ff"/>
+  <path d="M32 4 L34.6 10.2 L41.2 10.6 L36.1 14.8 L37.8 21.2 L32 17.6 L26.2 21.2 L27.9 14.8 L22.8 10.6 L29.4 10.2 Z" fill="#ffd66b"/>
+</svg>

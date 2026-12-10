@@ -68,6 +68,10 @@ body.cinema .bar { height: var(--bar); }
   font-size: clamp(17px, 2.1vw, 29px); line-height: 1.3; color: #f6efe2;
   text-shadow: 0 0 24px rgba(0, 0, 0, .9);
 }
+/* two lines (a gift's message, then its giftline): anchored at the bottom so the second can appear without moving the first */
+#caption.two { bottom: max(10px, calc(var(--bar) * .5 - 1.6em)); transform: translate(-50%, 0); }
+#caption .sub { display: block; margin-top: .3em; font-size: .84em; color: var(--gold); }
+#caption .sub:not(.in) .ch { opacity: 0; filter: blur(8px); transform: translateY(.35em); }
 #role {
   position: fixed; left: 50%; top: var(--role-top, 24vh); transform: translateX(-50%);
   z-index: 7; pointer-events: none; white-space: nowrap;

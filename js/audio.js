@@ -311,10 +311,44 @@ const Sound = (() => {
     bp.frequency.exponentialRampToValueAtTime(3000, t + 0.25);
   }
 
+  // the wish (the gifts chapter): a falling star crosses the sky, gathers light, bursts, and its stars land one by one
+  function meteor() { // its glittering tail: high bells sliding down
+    if (!ac) return;
+    const t = now();
+    [103, 100, 98, 96, 93, 91, 88, 86].forEach((n, i) => bell(mtof(n), t + i * 0.24 + Math.random() * 0.05, { gain: 0.028, dur: 1.5, dest: sfx }));
+  }
+  function charge() { // light gathering: a rising shimmer
+    if (!ac) return;
+    const t = now(), o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(330, t);
+    o.frequency.exponentialRampToValueAtTime(1320, t + 1.05);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.03, t + 0.95);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.12);
+    o.connect(g); g.connect(sfx);
+    o.start(t);
+    o.stop(t + 1.2);
+    whoosh(1.1);
+  }
+  function burst() { // it bursts: a deep thump under a bright bell chord
+    if (!ac) return;
+    const t = now();
+    thump(0.3);
+    [72, 79, 84, 88, 91, 96].forEach((n, i) => bell(mtof(n), t + i * 0.025, { gain: 0.055, dur: 2.6, dest: sfx }));
+    sparkle();
+  }
+  const LAND = [79, 81, 84, 86, 88, 91, 93, 96];
+  function land(i = 0) { // a star lands and becomes a gift: one note each, climbing
+    if (!ac) return;
+    bell(mtof(LAND[i % LAND.length]), now(), { gain: 0.07, dur: 1.6, dest: sfx });
+    thump(0.07);
+  }
+
   function setMuted(m) {
     muted = m;
     if (ac) master.gain.setTargetAtTime(m ? 0 : vol, ac.currentTime, 0.12);
   }
 
-  return { init, startMusic, chime, sparkle, arp, whoosh, thump, drop, swell, pop, boing, giggle, bloop, click, scribble, clack, flip, bounce, setMuted, get muted() { return muted; } };
+  return { init, startMusic, chime, sparkle, arp, whoosh, thump, drop, swell, pop, boing, giggle, bloop, click, scribble, clack, flip, bounce, meteor, charge, burst, land, setMuted, get muted() { return muted; } };
 })();

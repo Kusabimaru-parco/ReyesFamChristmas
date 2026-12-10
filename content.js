@@ -68,12 +68,15 @@ window.GIFT = {
     },
   ],
 
-  // One gift + name card each, revealed in this order in the "gifts" chapter.
+  // One gift + name card each, revealed in this order in the "gifts" chapter (first a falling star brings them all:
+  // it bursts into one small star per gift, in the gift's colour, and each lands as its box).
+  // For each person: their name and role, then your line; the box opens, and once the present is out
+  // the label (if any) and then the giftline appear under your line. Both stay until the next gift.
   // color = the gift box, ribbon = the ribbon and bow.
   // gift = what's inside. The box opens and the present comes out as a 3D model:
-  //   model: "pen" · "fish" · "artset" · "book" · "clapper" · "bone" · "ball"   ("" = nothing: the box just opens with light)
-  //   label: a short line about the present, shown before your message ("" = none)
-  //   cover: words on the book's cover ("" = just its gold decoration)
+  //   model: "pen" (writes "Amen") · "fish" · "palette" (paints a pink heart) · "artset" · "book" · "clapper" · "bone" · "ball"   ("" = nothing: the box just opens with light)
+  //   label: a short line about the present, shown under your line for a few seconds before the giftline ("" = none)
+  //   cover: words on the book's cover ("" = a plain cover)
   //   slate: the word chalked across the clapperboard
   //   tease: up to two words that pop out first, like a jack-in-the-box (the second is on the back of the sign)
   members: [
@@ -81,26 +84,31 @@ window.GIFT = {
       name: "Maritess Reyes", role: "Mother", color: "#e8566c", ribbon: "#f6d38b",
       gift: { model: "pen", label: "" },
       line: "You are a very strong mother. Thank you for the warmest welcome tita! ",
+      giftline: "Nakakatuwa naman po dahil isa kang magaling na writer!",
     },
     {
       name: "Ritchie Reyes", role: "Father", color: "#3f6fd8", ribbon: "#f6d38b",
-      gift: { model: "fish", label: "An eye-catching fish for your aquarium" },
-      line: "Thank you for your trust and kindness And you keep rocking tito Chie Galing galing!",
+      gift: { model: "fish", label: "" },
+      line: "Thank you for your trust and kindness And you keep rocking tito Chie galing!",
+      giftline: "Pampaganda ng aquarium!",
     },
     {
-      name: "Charla Reyes", role: "Twin · My best friend and **tu** ***e", color: "#b98cff", ribbon: "#ffffff",
-      gift: { tease: ["Me", "XD"], model: "artset", label: "" },
+      name: "Charla Reyes", role: "Twin · My best friend and **t*** ***e", color: "#b98cff", ribbon: "#ffffff",
+      gift: { model: "palette", label: "" },
       line: "Thank you talaga Charl! Gift ka talaga ni God sakin!",
+      giftline: "Proud ako palagi sayo! ",
     },
     {
       name: "Chelsea Reyes", role: "Twin", color: "#b98cff", ribbon: "#f6d38b",
       gift: { model: "book", cover: "", label: "" },
       line: "Thank you Chelsea! Kahit di man tayo lagi nag daldalan, just know that I appreciate you! ",
+      giftline: "Mag aral nang mabuti upang buhay ay bumuti! XD",
     },
     {
       name: "Alaina Reyes", role: "The youngest · Tenten", color: "#4fd1a1", ribbon: "#ff8fb1",
       gift: { model: "clapper", slate: "TENTEN", label: "" },
-      line: "10 out of 10 mga luto mo Tenten! Keep it up!",
+      line: "Ten out of ten mga luto mo Tenten!",
+      giftline: "Isa kang Film enthusiast!",
     },
   ],
 

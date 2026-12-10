@@ -20,6 +20,6 @@ A web-page Christmas gift and thank-you from Juric to the Reyes family (his futu
 | `share-gift` | hosting over https, privacy, delivery-day checklist |
 
 ## Quick commands
-- Preview: `node tools/serve.js` → http://localhost:5173 (`?scene=heart`, `?build=0.4` freezes the tree build at 40 %, `?gift=2` plays Charla's gift, `?gift=2&at=9.6` freezes it 9.6 s in, `?gift=6&at=end` all opened, `?debug`)
+- Preview: `node tools/serve.js` → http://localhost:5173 (`?scene=heart`, `?build=0.4` freezes the tree build at 40 %, `?wish=4.4` freezes the falling star that brings the gifts, `?gift=2` plays Charla's gift, `?gift=2&at=9.6` freezes it 9.6 s in, `?gift=6&at=end` all opened, `?debug`)
 - Screenshots: `node tools/shot.js all` (or `<scene> [ms] [WxH] [outDir]`, or `build=0.4 3000` / `"gift=2&at=9.6" 3500` for a frozen frame)
 - Syntax check: `for f in content.js js/*.js tools/*.js; do node --check "$f"; done`

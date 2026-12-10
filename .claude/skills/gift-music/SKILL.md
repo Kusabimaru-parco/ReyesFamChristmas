@@ -10,7 +10,7 @@ All sound is synthesised with the Web Audio API in `js/audio.js` — no audio fi
 ## Pieces
 - `MEL` — melody as `[midiNote, beats]` (C major, 3/4). Played +12 semitones as bells. `CHORDS` — one chord name per bar; `VOICING` — pad notes per chord. `BEAT` — seconds per quarter note (0.62 ≈ 97 bpm). `LOOP_BEATS` = song length + a rest.
 - `bell()` — additive sine partials with fast attack / exponential decay (music-box timbre). `chord()` — soft detuned triangle pad through a low-pass + a quiet bass bell.
-- Effects: `chime()` (gesture accepted), `sparkle()`, `arp()` (lights), `whoosh(dur)` (filtered noise), `thump()` (heartbeat), `drop()` (gift lands), `swell()` (finale). Called from chapter scripts in `js/director.js`.
+- Effects: `chime()` (gesture accepted), `sparkle()`, `arp()` (lights), `whoosh(dur)` (filtered noise), `thump()` (heartbeat), `drop()` (gift lands), `swell()` (finale), and for the falling star that brings the gifts: `meteor()` (its glittering tail, bells sliding down), `charge()` (a rising shimmer as it gathers light), `burst()` (thump + bright bell chord), `land(i)` (one climbing note per star as it lands). Called from chapter scripts in `js/director.js`.
 - Settings in `content.js`: `settings.music` (on/off), `settings.volume` (0–1).
 
 ## Recipes

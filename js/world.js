@@ -5,7 +5,7 @@
    Every system exposes plain numbers (0 … 1) that the Director
    animates with Tween, for example:
      floor.reveal   tree.progress   star.on   lights.progress
-     snow.amount    gifts (drop one by one)   heart / mosaic
+     snow.amount    gifts (a falling star brings them)   heart / mosaic
    ========================================================= */
 const World = (() => {
   const { TAU, clamp, lerp, rand } = U;
@@ -432,8 +432,7 @@ const World = (() => {
     [1, HOME.dist, HOME.ty, HOME.pitch, HOME.cyF],
   ];
   const CAMV = [0, 0, 0, 0];
-  function camAt(p) { // a smooth (Catmull-Rom) curve through the keys, at rest at both ends
-    const K = CAM_PATH;
+  function camAt(p, K = CAM_PATH) { // a smooth (Catmull-Rom) curve through the keys, at rest at both ends
     let i = 0;
     while (i < K.length - 2 && p > K[i + 1][0]) i++;
     const a = K[i], b = K[i + 1], pa = K[i - 1], pb = K[i + 2], dp = b[0] - a[0];
@@ -619,7 +618,7 @@ const World = (() => {
        0 – 0.55   the box shakes and light leaks out under the lid
        0.55       the lid pops off and dissolves into sparks (with gift.tease, a sign on a spring
                   pops out first: see "jack" in models.js)
-       flaps      the walls flex out, light pours up, the inside glows
+       flaps      the walls flex out, the inside glows
        rise       the present rises out as a 3D model (models.js), twirls round and faces us;
                   a gift with no model opens with just light and a few sparkles
      After the message, settleGift(i) shrinks the present onto its open box, where it stays
@@ -752,7 +751,7 @@ const World = (() => {
   const BX = [null, null, null, null, null, null];
   function boxMatrices(gf) {
     const rt = gf.rt, sc = gf.sc;
-    gf.yOff = (1 - U.ease.outBounce(clamp(gf.drop))) * 3.2;
+    gf.yOff = (1 - U.ease.outBounce(clamp(gf.drop))) * (gf.dropH || 3.2);
     let B = MM.chain(MM.T(gf.cx, gf.yOff, gf.cz), MM.ry(-gf.rot));
     if (rt >= 0 && rt < SHAKE) { // it shakes, more and more
       const e = rt / SHAKE;
@@ -809,7 +808,7 @@ const World = (() => {
     return W;
   }
 
-  // light leaking from under the lid, sparks when it pops, light pouring up as it opens,
+  // light leaking from under the lid, sparks when it pops (no spikes of light: Juric asked),
   // sparkles drifting up from a box with nothing inside, sparkles swirling round a present as it rises
   function drawOpening(rd, gf, W, P, md, A) {
     const rt = gf.rt, sc = gf.sc, yb = gf.yOff;
@@ -826,26 +825,6 @@ const World = (() => {
         const k = (1 - ts / sp.life) * A * 1.2, c = sp.w < 0.55 ? [255, 232, 170] : gf.rib;
         plotM(rd, CM, gf.cx + sp.vx * ts, yb + gf.h + sp.vy * ts - 2.2 * sc * ts * ts, gf.cz + sp.vz * ts,
           G(ts < 0.25 ? '*' : sp.w < 0.25 ? '✦' : '·'), c[0], c[1], c[2], k, -0.05);
-      }
-    }
-    const bt = rt - (P.flaps - 0.08);
-    if (bt > 0 && bt < 2.4) { // rays of light pour up out of the box
-      const grow = U.ease.out(clamp(bt / 0.5)), fade = 1 - clamp((bt - 1.3) / 1.1), base = yb + 0.12 * sc;
-      for (let j = 0; j < 26; j++) {
-        const an = j * 2.39996 + gf.a, ti = 0.1 + 0.32 * hash(j), L = (0.7 + 0.9 * hash(j + 40)) * sc * grow;
-        const dx = Math.sin(ti) * Math.cos(an), dy = Math.cos(ti), dz = Math.sin(ti) * Math.sin(an);
-        const x0 = gf.cx + dx * 0.15 * sc, z0 = gf.cz + dz * 0.15 * sc;
-        if (!project(x0, base, z0)) continue;
-        const ax = PX, ay = PY;
-        if (!project(x0 + dx * L, base + dy * L, z0 + dz * L)) continue;
-        const gl = slant(PX - ax, PY - ay), n = Math.max(4, Math.ceil(L / 0.05));
-        const fl = fade * A * 0.8 * (0.75 + 0.25 * Math.sin(time * 9 + j * 1.7));
-        for (let q = 1; q <= n; q++) {
-          const u = q / n;
-          if (!project(x0 + dx * L * u, base + dy * L * u, z0 + dz * L * u)) continue;
-          const k = (1 - u) * fl;
-          rd.plot(PX, PY, PZ + 0.15, gl, 255 * k, 238 * k, 190 * k);
-        }
       }
     }
     if (!md) { // nothing inside: gold sparkles drift up out of it for a few seconds
@@ -1001,7 +980,7 @@ const World = (() => {
     const gf = gifts.list[i];
     if (!gf) return;
     gf.shown = true;
-    gf.drop = 0;
+    gf.drop = 0; gf.dropH = 3.2;
     gf.rt = -1; gf.plan = null; gf.settle = 0;
   }
   function focusGift(i, instant) {
@@ -1102,6 +1081,259 @@ const World = (() => {
       if (gf.rt < 0 || !gf.plan || gifts.freeze) continue;
       gf.rt += dt;
       fireCues(gf, false);
+    }
+  }
+
+  /* ---------- the wish: a falling star brings the gifts ---------- */
+  // At the start of the gifts chapter the camera looks up: a big star streaks across the sky, slows to hover
+  // over the tree, gathers light and bursts into one small star per gift, each in its gift's colour. They fan
+  // out and drift slowly down, each to its own place under the tree, where it turns into the box, which drops
+  // and bounces. The camera follows them down and round. All of it is a pure function of wish.t (?wish=4.3
+  // freezes a moment). Times in seconds.
+  const WT = { enter: 0.45, arrive: 3.2, split: 4.3, fall: 3.1, stagger: 0.24, after: 1.2, burst: 0.9 };
+  const W_TURN = 0.55;  // the camera turns this far round the tree during the wish
+  const W_DROP = 0.75;  // each star ends this high over its gift's place; the box appears there and drops
+  // the big star's path, in the view as it starts (right, up, towards the camera): from far off, high on the left
+  const W_PATH = [[-16, 16, -9], [-8.5, 13.5, -5], [-2.6, 8.6, -0.8], [0, 6.5, 0.4]];
+  const W_END = { dist: 10.4, ty: 1.5, pitch: 0.24, cyF: 0.565 };
+  const W_GOLD = [255, 222, 140], W_TAIL = [255, 168, 72];
+  const wish = { on: false, t: 0, freeze: false, ci: 0, dur: 0, yaw0: 0, path: null, keys: null, cues: [], stars: [] };
+  const WP = [0, 0, 0];
+  function bez(P, u, o) {
+    const v = 1 - u, A = v * v * v, B = 3 * v * v * u, C = 3 * v * u * u, D = u * u * u;
+    for (let j = 0; j < 3; j++) o[j] = A * P[0][j] + B * P[1][j] + C * P[2][j] + D * P[3][j];
+    return o;
+  }
+  const vivid = (c) => { const m = Math.max(1, ...c); return c.map((v) => lerp((v * 255) / m, 255, 0.12)); };
+  // the big star at time t (false before it appears or once it has burst)
+  function bigAt(t, o) {
+    if (t < WT.enter || t > WT.split) return false;
+    if (t < WT.arrive) return bez(wish.path, 1 - Math.pow(1 - (t - WT.enter) / (WT.arrive - WT.enter), 2.2), o); // slowing as it comes
+    const H = wish.path[3], b = clamp((t - WT.arrive) / 0.6);
+    o[0] = H[0] + 0.05 * b * Math.sin(2.1 * (t - WT.arrive)); o[1] = H[1] + 0.06 * b * Math.sin(1.6 * (t - WT.arrive)); o[2] = H[2];
+    return o;
+  }
+  // small star s at time t: out fast in its fan direction, then a slow, swaying fall to its gift
+  function smallAt(s, t, o) {
+    const x = clamp((t - WT.split) / s.dur), u = 0.5 * (1 - Math.pow(1 - x, 3)) + 0.5 * (0.5 - 0.5 * Math.cos(Math.PI * x));
+    bez(s.P, u, o);
+    const w = Math.sin(Math.PI * u), sw = 0.22 * w * Math.sin(5 * u + s.ph);
+    o[0] += s.rx * sw; o[2] += s.rz * sw; o[1] += 0.1 * w * Math.cos(4 * u + s.ph);
+    return o;
+  }
+
+  // start the wish (or, with at, freeze it at that moment); returns how long it lasts
+  function wishStart(at) {
+    const L = gifts.list;
+    wish.on = true; wish.t = 0; wish.ci = 0; wish.freeze = at != null;
+    cam.focusYaw = null; cam.auto = false;
+    wish.yaw0 = cam.yaw;
+    const c0 = Math.cos(wish.yaw0), s0 = Math.sin(wish.yaw0);
+    wish.path = W_PATH.map(([u, v, w]) => [u * c0 + w * s0, v, -u * s0 + w * c0]);
+    const S = wish.path[3], yE = wish.yaw0 + W_TURN, cE = Math.cos(yE), sE = Math.sin(yE);
+    // the small stars fan out in the order their gifts sit across the screen at the end, so their paths don't cross
+    const order = L.map((gf, i) => ({ i, u: gf.cx * cE - gf.cz * sE, w: gf.cx * sE + gf.cz * cE })).sort((a, b) => a.u - b.u);
+    wish.stars = [];
+    order.forEach(({ i, w }, k) => {
+      const gf = L[i], a = Math.PI * (0.83 - 0.66 * (L.length > 1 ? k / (L.length - 1) : 0.5));
+      const dU = Math.cos(a), dV = 0.85 * Math.sin(a), dW = 0.5 * clamp(w / 2.4, -1, 1), R = 2.4;
+      const dir = [dU * cE + dW * sE, dV, -dU * sE + dW * cE];
+      const T = [gf.cx, W_DROP + gf.h / 2, gf.cz], ro = [Math.cos(gf.a), 0, Math.sin(gf.a)];
+      wish.stars[i] = {
+        gf, i, ph: hash(i + 3) * TAU, rx: cE, rz: -sE,
+        P: [S.slice(), [S[0] + dir[0] * R, S[1] + dir[1] * R, S[2] + dir[2] * R], [T[0] + ro[0] * 0.8, T[1] + 2.8, T[2] + ro[2] * 0.8], T],
+        dur: WT.fall + i * WT.stagger, sz: gf.small ? 0.75 : 1,
+        col: vivid(gf.col), hot: vivid(gf.col).map((c) => lerp(c, 255, 0.6)), // its gift's colour, at full strength; white-hot at the head
+      };
+    });
+    const landT = (s) => WT.split + s.dur;
+    wish.dur = (L.length ? landT(wish.stars[L.length - 1]) : WT.split) + WT.after;
+    const ks = WT.split;
+    wish.keys = [
+      [0, cam.dist, cam.ty, cam.pitch, cam.cyF],
+      [1.4, 9.6, 4.6, -0.32, 0.62],         // looking up into the sky
+      [WT.arrive, 8.7, 5.0, -0.28, 0.6],    // in a little as it slows over the tree
+      [ks, 8.4, 5.0, -0.27, 0.6],
+      [ks + 1.0, 9.6, 3.8, -0.08, 0.57],    // then down with the stars
+      [ks + 3.0, 10.6, 1.9, 0.18, 0.56],
+      [wish.dur, W_END.dist, W_END.ty, W_END.pitch, W_END.cyF],
+    ];
+    wish.cues = [[0.4, 'whoosh', 3.2], [0.55, 'meteor'], [WT.arrive + 0.05, 'charge'], [ks, 'burst'], ...wish.stars.map((s) => [landT(s), 'land', s.i])].sort((a, b) => a[0] - b[0]);
+    L.forEach((gf) => { gf.shown = false; gf.drop = 1; gf.rt = -1; gf.plan = null; gf.settle = 0; gf.glow = 0; });
+    gifts.focus = -1;
+    if (at != null) wish.t = clamp(at, 0, wish.dur);
+    wishApply();
+    return wish.dur;
+  }
+  // the camera and the gifts as they are at wish.t
+  function wishApply() {
+    const t = wish.t, c = camAt(t, wish.keys);
+    cam.dist = c[0]; cam.ty = c[1]; cam.pitch = c[2]; cam.cyF = c[3];
+    cam.yaw = wish.yaw0 + W_TURN * U.ease.inOut(clamp(t / wish.dur));
+    for (const s of wish.stars) {
+      const lt = t - WT.split - s.dur;
+      s.gf.shown = lt >= 0; s.gf.dropH = W_DROP; s.gf.drop = clamp(lt / 0.9);
+    }
+  }
+  function wishEnd() {
+    wish.on = false;
+    for (const gf of gifts.list) { gf.shown = true; gf.drop = 1; }
+  }
+  // skip to the end (a tap): every gift in its place, the camera glides to where it would have ended
+  function wishFinish(glide = true) {
+    if (!wish.on) return;
+    if (glide && wish.ci < wish.cues.length && gifts.onCue) gifts.onCue('sparkle');
+    const yaw = wish.yaw0 + W_TURN;
+    wishEnd();
+    if (glide) Tween.to(cam, Object.assign({ yaw }, W_END), 900);
+  }
+  function updateWish(dt) {
+    if (!wish.on) return;
+    if (!wish.freeze) {
+      wish.t += dt;
+      while (wish.ci < wish.cues.length && wish.cues[wish.ci][0] <= wish.t) {
+        const [, n, a] = wish.cues[wish.ci++];
+        if (n === 'burst') tree.glow = 1;
+        if (gifts.onCue) gifts.onCue(n, a);
+      }
+    }
+    wishApply();
+    if (wish.t >= wish.dur && !wish.freeze) wishEnd();
+  }
+
+  /* drawing it: trails of stroke glyphs, soft discs of light round each star, rays, dust */
+  const TRX = new Float32Array(48), TRY = new Float32Array(48), TRD = new Float32Array(48);
+  // a glowing trail through the n screen points in TRX/TRY (head first), fading from colour c0 to c1 at the tail.
+  // Its first `wide` part has a soft glow either side (two cells each side where it's thickest).
+  const GLOWG = [G('.'), G(':'), G('+'), G('*'), G('@')];
+  function trail(rd, n, c0, c1, k, wide = 0, thick = 1) {
+    const step = Math.min(rd.cw, rd.ch) * 0.8;
+    for (let j = 0; j < n - 1; j++) {
+      const ax = TRX[j], ay = TRY[j], dx = TRX[j + 1] - ax, dy = TRY[j + 1] - ay, L = Math.hypot(dx, dy);
+      if (L < step * 0.5) continue; // hardly moving: no streak
+      const m = Math.max(1, Math.ceil(L / step)), gl = slant(dx, dy), px = (-dy / L) * rd.cw, py = (dx / L) * rd.ch;
+      for (let q = 0; q < m; q++) {
+        const u = q / m, f = (j + u) / (n - 1), e = Math.pow(1 - f, 1.3) * k, x = ax + dx * u, y = ay + dy * u, d = TRD[j] + 0.02;
+        const r = lerp(c0[0], c1[0], f) * e, g = lerp(c0[1], c1[1], f) * e, b = lerp(c0[2], c1[2], f) * e;
+        rd.plot(x, y, d, f < 0.04 ? G('*') : gl, r, g, b);
+        if (f >= wide) continue;
+        const w = 1 - f / wide, rings = 1 + (thick > 1 && f < wide * 0.5 ? 1 : 0);
+        for (let o = 1; o <= rings; o++) {
+          const a = (o === 1 ? 0.75 : 0.4) * w, gs = GLOWG[Math.min(4, (a * w * 4) | 0)];
+          const cr = lerp(r, c1[0] * e, 0.5) * a, cg = lerp(g, c1[1] * e, 0.5) * a, cb = lerp(b, c1[2] * e, 0.5) * a;
+          rd.plot(x + px * o, y + py * o, d + 0.01 * o, gs, cr, cg, cb);
+          rd.plot(x - px * o, y - py * o, d + 0.01 * o, gs, cr, cg, cb);
+        }
+      }
+    }
+  }
+  // a star's head on screen: a soft disc of light (radius R px), four long rays and four short ones, a bright core
+  function starHead(rd, x, y, d, R, rays, rot, col, k) {
+    const cw = rd.cw, ch = rd.ch, nx = Math.ceil(R / cw), ny = Math.ceil(R / ch);
+    for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) {
+      const q = 1 - Math.hypot(i * cw, j * ch) / R;
+      if (q <= 0) continue;
+      const e = Math.pow(q, 1.25) * k, w = q * q;
+      rd.plot(x + i * cw, y + j * ch, d + 0.05 - q * 0.02, GLOWG[Math.min(4, (q * 5.2) | 0)], lerp(col[0], 255, w) * e, lerp(col[1], 252, w) * e, lerp(col[2], 240, w) * e);
+    }
+    const st = Math.min(cw, ch) * 0.8;
+    for (let a = 0; a < 8; a++) {
+      const an = rot + (a * Math.PI) / 4, L = (a % 2 ? 0.4 : 1) * rays, dx = Math.cos(an), dy = Math.sin(an), gl = slant(dx, dy);
+      for (let s = R * 0.55; s < L; s += st) {
+        const e = Math.pow(1 - s / L, 1.2) * k * 1.15;
+        rd.plot(x + dx * s, y + dy * s, d + 0.02, gl, 255 * e, lerp(col[1], 248, 0.65) * e, lerp(col[2], 228, 0.65) * e);
+      }
+    }
+    rd.plot(x, y, d, G('★'), 255, 252, 240);
+  }
+  // sparkling dust shed along a path: deterministic, so a frozen frame shows it too
+  function dust(rd, at, t, t0, every, col, k, seed, spread) {
+    for (let e = Math.ceil((t - 1.1) / every); e * every <= t; e++) {
+      const te = e * every, age = t - te, h = hash(e * 7.3 + seed), life = 0.55 + 0.55 * hash(e * 3.1 + seed);
+      if (te < t0 || age > life || !at(te, WP)) continue;
+      const vx = (h - 0.5) * spread, vz = (hash(e + seed * 2) - 0.5) * spread;
+      if (!project(WP[0] + vx * age, WP[1] - 0.35 * age * age - 0.1 * age, WP[2] + vz * age)) continue;
+      const f = 1 - age / life, b = f * f * k;
+      rd.plot(PX, PY, PZ + 0.03, h < 0.18 ? G('✦') : h < 0.5 ? G('*') : G('·'), lerp(col[0], 255, f) * b, lerp(col[1], 245, f) * b, lerp(col[2], 225, f) * b);
+    }
+  }
+  const bigAtT = (t, o) => bigAt(t, o);
+  function drawWish(rd) {
+    if (!wish.on) return;
+    const t = wish.t, U0 = Math.min(rd.cw, rd.ch);
+    // the big star: its trail and dust, then light gathering as it hovers, then the burst
+    if (t >= WT.enter && t < WT.split) {
+      let n = 0;
+      for (let j = 0; j < 46 && n < 48; j++) {
+        const tj = Math.max(WT.enter, t - j * 0.04);
+        if (!bigAt(tj, WP) || !project(WP[0], WP[1], WP[2])) break;
+        TRX[n] = PX; TRY[n] = PY; TRD[n] = PZ; n++;
+        if (tj <= WT.enter) break;
+      }
+      const fadeIn = clamp((t - WT.enter) / 0.35);
+      trail(rd, n, [255, 248, 224], W_TAIL, 1.3 * fadeIn, 0.6, 2);
+      dust(rd, bigAtT, t, WT.enter, 0.012, W_GOLD, 1.2 * fadeIn, 1, 0.6);
+      bigAt(t, WP);
+      if (project(WP[0], WP[1], WP[2])) {
+        const ch = clamp((t - WT.arrive) / (WT.split - WT.arrive)), pulse = 1 + 0.12 * ch * Math.sin(t * 22);
+        const R = Math.max(3.5 * U0, 0.42 * PS) * (1 + 0.6 * ch * ch) * pulse, rays = R * (2.2 + 1.4 * ch);
+        if (ch > 0) { // light streams in towards it
+          for (let p = 0; p < 28; p++) {
+            const ph = (t * 0.9 + p / 28) % 1, r = (1 - ph) * R * 4.2, an = p * 2.4 + ph * 2.6;
+            rd.plot(PX + Math.cos(an) * r, PY + Math.sin(an) * r * 0.9, PZ + 0.04, p % 3 ? G('·') : G('*'), 255 * ph * ch, 232 * ph * ch, 170 * ph * ch);
+          }
+        }
+        starHead(rd, PX, PY, PZ - 0.05, R, rays, t * 0.6 * ch, W_GOLD, 1.15 * fadeIn);
+      }
+    }
+    if (t >= WT.split && t < WT.split + WT.burst) { // the burst: a flash and a ring of light rushing out
+      const e = (t - WT.split) / WT.burst;
+      if (project(wish.path[3][0], wish.path[3][1], wish.path[3][2])) {
+        const x = PX, y = PY, d = PZ, R0 = Math.max(3.5 * U0, 0.42 * PS);
+        starHead(rd, x, y, d, R0 * (1.7 + 1.5 * e), R0 * 6 * (1 - e), 0, W_GOLD, 1.4 * Math.pow(1 - e, 2));
+        const r = R0 + U.ease.out(e) * 0.42 * H, n = Math.ceil((TAU * r) / (U0 * 1.1)), k = Math.pow(1 - e, 1.5);
+        for (let i = 0; i < n; i++) {
+          const an = (i / n) * TAU;
+          rd.plot(x + Math.cos(an) * r, y + Math.sin(an) * r * 0.85, d + 0.06, i % 4 ? G('·') : G('✦'), 255 * k, 236 * k, 190 * k);
+        }
+      }
+    }
+    // the small stars, and each one landing
+    for (const s of wish.stars) {
+      if (t < WT.split) break;
+      const land = WT.split + s.dur, lt = t - land;
+      if (lt < 0) {
+        const at = (tt, o) => smallAt(s, tt, o);
+        let n = 0;
+        for (let j = 0; j < 32; j++) {
+          const tj = Math.max(WT.split, t - j * 0.04);
+          smallAt(s, tj, WP);
+          if (!project(WP[0], WP[1], WP[2])) break;
+          TRX[n] = PX; TRY[n] = PY; TRD[n] = PZ; n++;
+          if (tj <= WT.split) break;
+        }
+        const k = clamp((t - WT.split) / 0.15);
+        trail(rd, n, s.hot, s.col, 1.35 * k, 0.6, 2);
+        dust(rd, at, t, WT.split, 0.035, s.col, 1.1 * k, s.i * 13 + 5, 0.35);
+        smallAt(s, t, WP);
+        if (project(WP[0], WP[1], WP[2])) {
+          const R = Math.max(2.6 * U0, 0.26 * PS * s.sz);
+          starHead(rd, PX, PY, PZ - 0.02, R, R * 2.6, t * 1.3 + s.ph, s.col, 1.25 * k);
+        }
+      }
+      if (lt > -0.02 && lt < 0.9) { // it lands: a flash where it ends and a ring of light across the floor
+        const e = Math.max(0, lt) / 0.9, gf = s.gf, k = Math.pow(1 - e, 2);
+        const T = s.P[3];
+        if (project(T[0], T[1], T[2])) {
+          const R = Math.max(2.6 * U0, 0.26 * PS * s.sz);
+          starHead(rd, PX, PY, PZ - 0.3, R * (1.4 + 2.5 * e), R * 4 * (1 - e), 0, s.col, 1.3 * k);
+        }
+        const rr = gf.w * 0.6 + U.ease.out(e) * 0.95 * gf.sc;
+        for (let a = 0; a < TAU; a += 0.045 / Math.max(0.3, rr)) {
+          if (!project(gf.cx + Math.cos(a) * rr, 0.01, gf.cz + Math.sin(a) * rr)) continue;
+          rd.plot(PX, PY, PZ, (a * 7) % 1 < 0.2 ? G('✦') : G('·'), s.col[0] * k, s.col[1] * k, s.col[2] * k);
+        }
+      }
     }
   }
 
@@ -1321,6 +1553,7 @@ const World = (() => {
   }
   const shoot = { t: -1, next: 7, x: 0, y: 0, vx: 0, vy: 0 };
   function drawShootingStar(rd, dt) {
+    if (wish.on) return; // not while the wish's own star is in the sky
     shoot.next -= dt;
     if (shoot.next <= 0 && shoot.t < 0) {
       shoot.t = 0; shoot.x = rand(0.1, 0.65) * W; shoot.y = rand(0.08, 0.3) * H;
@@ -1372,6 +1605,7 @@ const World = (() => {
       cam.pitch = lerp(HOME.pitch, c[2], w); cam.cyF = lerp(HOME.cyF, c[3], w);
       if (tree.progress < 1 && settings.autoRotate) cam.yaw += dt * 0.32 * Math.sin(Math.PI * tree.progress) * w; // and circles faster
     }
+    updateWish(dt); // the wish drives the camera while it plays
     if (cam.focusYaw != null) cam.yaw += (cam.focusYaw - cam.yaw) * (1 - Math.exp(-dt * 2.4));
     else if (cam.auto && settings.autoRotate) cam.yaw += cam.autoSpeed * dt;
     const ht = hand.vis ? (hand.x - 0.5) * 2.4 * (cam.focusYaw != null ? 0.25 : 1) : 0;
@@ -1403,6 +1637,7 @@ const World = (() => {
     drawLights(rd);
     drawStar(rd);
     drawGifts(rd);
+    drawWish(rd);
     drawSnow(rd);
     drawHeart(rd);
     drawMosaic(rd);
@@ -1414,6 +1649,7 @@ const World = (() => {
     star.on = 0; star.alpha = 1;
     lights.progress = 0; lights.alpha = 1;
     snow.amount = 0; snow.accum = 0; snow.alpha = 1;
+    wish.on = false;
     gifts.alpha = 1; gifts.focus = -1; gifts.freeze = false; spot.k = 0;
     gifts.list.forEach((g) => { g.shown = false; g.drop = 1; g.glow = 0; g.rt = -1; g.plan = null; g.ci = 0; g.settle = 0; });
     heart.on = false; heart.parts = [];
@@ -1434,6 +1670,7 @@ const World = (() => {
     heart: { begin: heartBegin, burst: () => { heart.burstAt = heart.t; }, reset: () => { heart.on = false; heart.parts = []; } },
     mosaic: Object.assign(mosaic, { begin: mosaicBegin, reveal: mosaicReveal, stop: () => { mosaic.on = false; mosaic.cells = []; } }),
     hearts: { emit: emitHearts },
+    wish: { start: wishStart, finish: wishFinish, get on() { return wish.on; } },
     flash: () => { tree.glow = 1; },
     init, resize, update, draw, reset, setHand, drag, focusGift, dropGift,
     openGift, giftClock, giftSeek, frameGift, settleGift, openAllGifts, showGiftAt, warmGifts,

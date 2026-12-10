@@ -232,7 +232,34 @@ const Say = (() => {
   }
 
   return {
-    caption: (text) => reveal($('caption'), text, 20),
+    // a subtitle; with sub, a second line waits (hidden, its space kept) under it until sub(…) shows it
+    caption(text, sub) {
+      const el = $('caption');
+      reveal(el, text, 20);
+      el.classList.toggle('two', !!(text && sub));
+      if (text && sub) {
+        const s = document.createElement('span');
+        s.className = 'sub';
+        s._text = String(sub);
+        letters(s, s._text, 20);
+        el.appendChild(s);
+      }
+    },
+    // show the second line under the caption (the first stays)
+    sub(text) {
+      const el = $('caption');
+      text = String(text || '');
+      let s = el.querySelector('.sub');
+      if (!s) {
+        el.classList.add('two');
+        s = document.createElement('span');
+        s.className = 'sub';
+        el.appendChild(s);
+      }
+      if (s._text === text && !s.classList.contains('in')) { requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('in'))); return; }
+      s._text = text;
+      reveal(s, text, 20);
+    },
     hideCaption: () => fadeOut($('caption')),
     role: (text) => (text ? scramble($('role'), String(text)) : fadeOut($('role'))),
     hideRole: () => fadeOut($('role')),

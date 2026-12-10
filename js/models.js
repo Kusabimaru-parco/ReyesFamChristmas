@@ -4,9 +4,10 @@
    Little 3D models made of points, drawn as glyphs by world.js
    when a gift opens (see "gifts" in world.js):
      fish     an eye-catching long-finned fish in a bubble of water
-     book     a hardcover that leans back, opens, and turns its pages
+     book     a plain hardcover that leans back, opens, and turns its pages
      artset   a wooden art case: the lid opens, the pencils fan out
-     pen      a fountain pen that uncaps and writes loops and a star
+     palette  a painter's palette: paint dollops pop on, the brush paints a pink heart
+     pen      a fountain pen that uncaps and writes "Amen"
      clapper  a film clapperboard that opens and snaps shut
      bone     a dog bone with a bow, tossed end over end (a dog's present)
      ball     a tennis ball that drops onto its box and bounces (a dog's present)
@@ -229,15 +230,15 @@ const Models = (() => {
   }
 
   /* ================= the book ================= */
-  // A clothbound hardcover: deep teal with gold tooling (a frame with a diamond in each corner and
-  // an ornament in the middle, plus the words in gift.cover if there are any), cream pages and a
-  // red ribbon. It comes up closed, leans back, opens, three pages turn, and letters float up off the pages.
+  // A plain clothbound hardcover in warm mustard with cream pages: no tooling, ornament or ribbon, so it reads as
+  // an ordinary book (the old gold frame and ornament made it look like a Bible). Words in gift.cover, if any, are
+  // printed plainly on the front. It comes up closed, leans back, opens, three pages turn, and letters float up off the pages.
   function book(o) {
     const pts = [];
     const W = 0.54, HB = 0.76, T = 0.15, c = 0.012, sc = 0.015;
     const x0 = -W / 2, x1 = W / 2, y0 = -HB / 2, y1 = HB / 2;
-    const CLOTH = [30, 112, 120], END = [204, 184, 140], CREAM = [234, 222, 194], EDGE = [226, 212, 182];
-    const INK = [100, 84, 70], HEAD = [36, 124, 132], RIBBON = [206, 40, 52], GOLD = [255, 206, 100];
+    const CLOTH = [226, 164, 56], SPINE = [196, 136, 44], END = [240, 224, 186], CREAM = [234, 222, 194], EDGE = [226, 212, 182];
+    const INK = [100, 84, 70], HEAD = INK, TITLE = [255, 244, 222];
     // the covers: the back one (part 0) stays, the front one (part 1) swings open; inside they're endpaper
     for (let x = x0; x <= x1 + 1e-6; x += sc) {
       for (let y = y0; y <= y1 + 1e-6; y += sc) {
@@ -246,11 +247,10 @@ const Models = (() => {
         pt(pts, x, y, T / 2, 0, 0, 1, L, THIN, 1).ci = END;
       }
     }
-    // the spine (part 5), with two gold bands; it folds flat behind the pages as the book opens
+    // the spine (part 5), plain; it folds flat behind the pages as the book opens
     for (let y = y0; y <= y1 + 1e-6; y += sc) {
-      const band = Math.abs(y - (y1 - 0.1)) < 0.014 || Math.abs(y - (y0 + 0.1)) < 0.014;
       for (let a = Math.PI / 2; a <= 1.5 * Math.PI + 1e-6; a += 0.16) {
-        pt(pts, x0 + Math.cos(a) * (T / 2) * 0.7, y, Math.sin(a) * (T / 2), Math.cos(a), 0, Math.sin(a), band ? GOLD : CLOTH, band ? METAL : SOLID, 5);
+        pt(pts, x0 + Math.cos(a) * (T / 2) * 0.7, y, Math.sin(a) * (T / 2), Math.cos(a), 0, Math.sin(a), SPINE, SOLID, 5);
       }
     }
     // the page edges (right half stays with the back, left half goes with the front cover)
@@ -285,33 +285,12 @@ const Models = (() => {
     };
     page(0, -0.0015, 1, false);
     page(1, 0.0015, -1, true);
-    // the ribbon: lies on the right-hand page and hangs out of the bottom
-    for (let y = y1 - 0.02; y >= y0 - 0.14; y -= 0.008) {
-      for (const dx of [0, 0.011]) dir(pt(pts, 0.07 + dx + 0.01 * Math.sin(y * 9), y, 0.001, 0, 0, 1, RIBBON, STROKE, 0), 0, 1, 0);
-    }
-    // the front cover: a gold frame with a diamond in each corner, an ornament, and the words in gift.cover
-    const zc = T / 2 + 0.004, e = 0.034, fx0 = x0 + e + 0.012, fx1 = x1 - e, fy0 = y0 + e, fy1 = y1 - e;
-    for (let x = fx0; x <= fx1 + 1e-6; x += 0.008) for (const y of [fy0, fy1]) dir(pt(pts, x, y, zc, 0, 0, 1, GOLD, STROKE, 1), 1, 0, 0);
-    for (let y = fy0; y <= fy1 + 1e-6; y += 0.008) for (const x of [fx0, fx1]) dir(pt(pts, x, y, zc, 0, 0, 1, GOLD, STROKE, 1), 0, 1, 0);
-    const gem = (cx, cy, r) => { for (let x = -r; x <= r + 1e-6; x += 0.0055) for (let y = -r; y <= r + 1e-6; y += 0.0055) if (Math.abs(x) + Math.abs(y) <= r) pt(pts, cx + x, cy + y, zc + 0.002, 0, 0, 1, GOLD, METAL, 1); };
-    for (const x of [fx0, fx1]) for (const y of [fy0, fy1]) gem(x, y, 0.022);
+    // the front cover is plain cloth with the hinge groove beside the spine; the words in gift.cover (if any) are printed on it
+    const zc = T / 2 + 0.004;
+    for (let y = y0 + 0.004; y <= y1 - 0.004 + 1e-6; y += 0.007) dir(pt(pts, x0 + 0.04, y, zc - 0.002, 0, 0, 1, [150, 98, 30], STROKE, 1), 0, 1, 0);
     const words = String(o.cover || '').trim().split(/\s+/).filter(Boolean), half = Math.ceil(words.length / 2);
     const lines = words.length > 1 ? [words.slice(0, half).join(' '), words.slice(half).join(' ')] : words;
-    lines.forEach((ln, i) => letters(pts, ln, 0.4, 0.09, 0, (lines.length > 1 ? 0.2 : 0.15) - i * 0.125, zc + 0.002, 1, GOLD, 1, 0.0055));
-    // the ornament: a diamond outline round a four-pointed star, with a dot beyond each of its points
-    const os = lines.length ? 0.72 : 1, oy = lines.length ? -0.12 : 0.01, DX = 0.1 * os, DY = 0.15 * os;
-    const V = [[0, DY], [DX, 0], [0, -DY], [-DX, 0]];
-    for (let k = 0; k < 4; k++) {
-      const [ax, ay] = V[k], [bx, by] = V[(k + 1) % 4], L = Math.hypot(bx - ax, by - ay);
-      for (let u = 0; u <= L + 1e-6; u += 0.007) dir(pt(pts, ax + ((bx - ax) * u) / L, oy + ay + ((by - ay) * u) / L, zc, 0, 0, 1, GOLD, STROKE, 1), bx - ax, by - ay, 0);
-    }
-    for (let x = -0.06; x <= 0.06 + 1e-6; x += 0.005) {
-      for (let y = -0.09; y <= 0.09 + 1e-6; y += 0.005) {
-        const ax = Math.abs(x), ay = Math.abs(y);
-        if (ax / 0.06 + ay / 0.016 <= 1 || ax / 0.014 + ay / 0.09 <= 1 || ax * ax + ay * ay < 0.00033) pt(pts, x * os, oy + y * os, zc + 0.002, 0, 0, 1, GOLD, METAL, 1);
-      }
-    }
-    for (const [x, y] of V) gem(x * 1.3, oy + y * 1.22, 0.012 * os);
+    lines.forEach((ln, i) => letters(pts, ln, 0.4, 0.09, 0, (lines.length > 1 ? 0.2 : 0.15) - i * 0.125, zc + 0.002, 1, TITLE, 1, 0.0055));
     // three pages that turn once it's open
     for (let k = 0; k < 3; k++) {
       for (let x = x0 + 0.006; x <= x1 - c + 1e-6; x += 0.02) {
@@ -338,7 +317,7 @@ const Models = (() => {
         const s = t - RISE, open = openAt(s);
         const tilt = lerp(0.1, 0.72, U.ease.inOut(clamp((s - 0.15) / 1.3)));
         const wob = (1 - U.ease.inOut(clamp((s + 0.4) / 1.2))) * 0.45 * Math.sin(t * 1.25) + 0.05 * Math.sin(t * 0.5) * open;
-        const base = M.chain(M.ry(wob), M.rx(-tilt), M.T((W / 2) * open, 0, 0)); // recentred: an open book's middle is its spine
+        const base = M.chain(M.ry(wob - 0.55 * (1 - open)), M.rx(-tilt), M.T((W / 2) * open, 0, 0)); // turned a little while closed (its page edges show); recentred: an open book's middle is its spine
         const hinge = (phi) => M.chain(base, M.T(x0, 0, 0), M.ry(-phi), M.T(-x0, 0, 0));
         const out = [base, hinge(Math.PI * open)];
         for (let k = 0; k < 3; k++) { const f = turnAt(s, k); out.push(f > 0 && f < 1 ? hinge(Math.PI * f) : null); }
@@ -478,10 +457,201 @@ const Models = (() => {
     };
   }
 
+  /* ================= the paint palette ================= */
+  // A wooden artist's palette (a thumb hole, a notch) with a flat paintbrush lying across it. Seven dollops of
+  // paint pop onto it, left to right; the brush lifts, dabs into the pink, and paints a big pink heart over the
+  // palette (the outline first, then fills it in with back-and-forth strokes); then it lies back down and the heart
+  // beats. As it settles the heart fades and the palette leans back onto its box.
+  function palette() {
+    const pts = [];
+    const WOOD = [224, 180, 122], EDGE = [170, 122, 72], HAIR = [228, 194, 140], SILVER = [205, 210, 222], LAC = [202, 46, 60];
+    const AX = 0.44, AY = 0.31, TH = 0.012, NOTCH = [0.29, -0.26, 0.15], HOLE = [-0.24, -0.07, 0.062], K = 1.12; // K: its size
+    const inside = (x, y) => (x / AX) ** 2 + (y / AY) ** 2 <= 1 && Math.hypot(x - NOTCH[0], y - NOTCH[1]) > NOTCH[2] && Math.hypot(x - HOLE[0], y - HOLE[1]) > HOLE[2];
+    // the board (part 0): front, back and its edge, with a soft wood grain
+    const S0 = 0.012;
+    for (let x = -AX; x <= AX + 1e-6; x += S0) {
+      for (let y = -AY; y <= AY + 1e-6; y += S0) {
+        if (!inside(x, y)) continue;
+        const g = 0.84 + 0.16 * Math.sin(x * 70 + Math.sin(y * 11) * 2.2), c = [WOOD[0] * g, WOOD[1] * g, WOOD[2] * g];
+        pt(pts, x, y, TH, 0, 0, 1, c, SOLID, 0);
+        pt(pts, x, y, -TH, 0, 0, -1, mix(c, EDGE, 0.35), SOLID, 0);
+        let ex = 0, ey = 0;
+        for (const [dx, dy] of [[S0, 0], [-S0, 0], [0, S0], [0, -S0]]) if (!inside(x + dx, y + dy)) { ex += dx; ey += dy; }
+        if (ex || ey) for (let z = -TH; z <= TH + 1e-6; z += 0.008) pt(pts, x, y, z, ex, ey, 0, EDGE, SOLID, 0);
+      }
+    }
+    // seven dollops of paint round the top (parts 2…8): glossy domes, each with a little curl on top
+    const PAINT = [[236, 48, 58], [255, 140, 30], [255, 214, 40], [62, 188, 88], [44, 122, 236], [255, 112, 176], [246, 244, 236]];
+    const RD = 0.05, DOL = PAINT.map((c, i) => { const a = ((158 - i * 22) * Math.PI) / 180; return [Math.cos(a) * 0.33, 0.03 + Math.sin(a) * 0.215]; });
+    const DOME = sphere(300);
+    DOL.forEach(([px, py], i) => {
+      const c = PAINT[i];
+      for (const [nx, ny, nz] of DOME) {
+        if (nz < -0.05) continue;
+        const h = Math.max(0, nz);
+        pt(pts, px + nx * RD, py + ny * RD * 0.92, TH + h * RD * 0.7, nx, ny, nz * 1.3, c, METAL, 2 + i);
+      }
+      for (let a = 0; a < TAU * 1.4; a += 0.3) {
+        const r = 0.02 * (1 - a / (TAU * 1.5));
+        pt(pts, px + Math.cos(a) * r, py + Math.sin(a) * r, TH + RD * 0.7 + 0.004 + a * 0.0025, Math.cos(a), Math.sin(a), 1, c, METAL, 2 + i);
+      }
+    });
+    // the brush (part 1), along its own +y from the tip of its bristles: a flat brush, a silver ferrule, a red lacquered handle
+    const BW = 0.03;
+    for (let y = 0; y <= 0.1; y += 0.007) {
+      const w = BW * (0.8 + 0.2 * Math.min(1, y / 0.03)), c = mix([196, 150, 96], HAIR, Math.min(1, y / 0.05));
+      for (let x = -w; x <= w + 1e-6; x += 0.007) for (const z of [-0.007, 0.007]) dir(pt(pts, x, y, z, 0, 0, Math.sign(z), c, STROKE, 1), 0, 1, 0);
+    }
+    for (let y = 0.1; y <= 0.165; y += 0.007) {
+      for (let a = 0; a < TAU; a += 0.35) pt(pts, Math.cos(a) * BW * 1.05, y, Math.sin(a) * 0.012, Math.cos(a), 0, Math.sin(a) * 2.5, SILVER, METAL, 1);
+    }
+    for (let y = 0.165; y <= 0.62; y += 0.008) {
+      const r = (0.012 + 0.006 * Math.sin((Math.PI * (y - 0.165)) / 0.5)) * Math.min(1, (0.63 - y) / 0.05 + 0.25);
+      const n = Math.max(6, Math.round((TAU * r) / 0.008));
+      for (let j = 0; j < n; j++) { const a = (j / n) * TAU; pt(pts, Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a), 0, Math.sin(a), LAC, METAL, 1); }
+    }
+
+    // the timeline (seconds after it has risen)
+    const POP = (i) => 0.05 + i * 0.11, LIFT = 0.85, DIP0 = 1.2, DIP1 = 1.75, O0 = 2.05, O1 = 3.45, F0 = 3.65, F1 = 4.85, BACK = 5.5;
+    // the heart it paints: in the palette's own plane, a little in front of it, over the paint. The classic curve
+    // x = 16 sin³a, y = 13 cos a − 5 cos 2a − 2 cos 3a − cos 4a, from the dip at the top, up and round the left lobe, down to the point and back up
+    const PINKI = 5, PINK = PAINT[PINKI], ROSE = [232, 56, 126], BLUSH = [255, 200, 226];
+    const HS = 0.0145, HCY = 0.54, HZ = TH + 0.07, HMID = 0.51;
+    const heartXY = (a) => { const sn = Math.sin(a); return [-16 * sn * sn * sn * HS, HCY + (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * HS]; };
+    // its outline in even steps: OX, OY and which way it runs (OTX, OTY); (OTY, −OTX) points out of the heart
+    const RAW = [], CUM = [0];
+    for (let i = 0; i <= 1200; i++) RAW.push(heartXY((i / 1200) * TAU));
+    for (let i = 1; i < RAW.length; i++) CUM.push(CUM[i - 1] + Math.hypot(RAW[i][0] - RAW[i - 1][0], RAW[i][1] - RAW[i - 1][1]));
+    const PER = CUM[CUM.length - 1], NO = Math.round(PER / 0.0045);
+    const OX = new Float32Array(NO + 1), OY = new Float32Array(NO + 1), OTX = new Float32Array(NO + 1), OTY = new Float32Array(NO + 1);
+    for (let k = 0, j = 1; k <= NO; k++) {
+      const L = (k / NO) * PER;
+      while (j < CUM.length - 1 && CUM[j] < L) j++;
+      const a = RAW[j - 1], b = RAW[j], w = (L - CUM[j - 1]) / (CUM[j] - CUM[j - 1] || 1), tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      OX[k] = lerp(a[0], b[0], w); OY[k] = lerp(a[1], b[1], w); OTX[k] = (b[0] - a[0]) / tl; OTY[k] = (b[1] - a[1]) / tl;
+    }
+    // its fill: rows across the inside (two runs per row up in the lobes), painted in NP back-and-forth passes from the top.
+    // FK = when the brush reaches each spot, in passes (a pass crosses in its first 0.85 and steps down in the rest)
+    let YT = -9, YB = 9;
+    for (let k = 0; k <= NO; k++) { YT = Math.max(YT, OY[k]); YB = Math.min(YB, OY[k]); }
+    const NP = 8, PH = (YT - YB) / NP, FX = [], FY = [], FK = [], PX0 = new Array(NP).fill(9), PX1 = new Array(NP).fill(-9);
+    for (let y = YT - 0.004; y > YB + 0.004; y -= 0.0065) {
+      const xs = [];
+      for (let k = 0; k < NO; k++) if ((OY[k] <= y) !== (OY[k + 1] <= y)) xs.push(OX[k] + ((y - OY[k]) / (OY[k + 1] - OY[k])) * (OX[k + 1] - OX[k]));
+      xs.sort((a, b) => a - b);
+      const i = Math.min(NP - 1, Math.floor((YT - y) / PH));
+      for (let m = 0; m + 1 < xs.length; m += 2) {
+        for (let x = xs[m] + 0.006; x <= xs[m + 1] - 0.006; x += 0.0065) {
+          FX.push(x); FY.push(y); FK.push(i);
+          PX0[i] = Math.min(PX0[i], x); PX1[i] = Math.max(PX1[i], x);
+        }
+      }
+    }
+    for (let n = 0; n < FX.length; n++) { const i = FK[n], w = (FX[n] - PX0[i]) / (PX1[i] - PX0[i] || 1); FK[n] = i + (i % 2 ? 1 - w : w) * 0.85; }
+    const lineAt = (s) => { const x = clamp((s - O0) / (O1 - O0)); return lerp(x, U.ease.inOut(x), 0.4); };
+    const fillAt = (s) => { const x = clamp((s - F0) / (F1 - F0)); return NP * lerp(x, U.ease.inOut(x), 0.3); };
+    const lineBrush = (u) => { const f = clamp(u) * NO, k = Math.min(NO - 1, Math.floor(f)), w = f - k; return [lerp(OX[k], OX[k + 1], w), lerp(OY[k], OY[k + 1], w), HZ]; };
+    const passX = (i, e) => (i % 2 ? lerp(PX1[i], PX0[i], e) : lerp(PX0[i], PX1[i], e));
+    const fillBrush = (fp) => {
+      const i = Math.min(NP - 1, Math.floor(fp)), w = Math.min(1, fp - i), d = i < NP - 1 ? smooth(0.85, 1, w) : 0;
+      return [d > 0 ? lerp(passX(i, 1), passX(i + 1, 0), d) : passX(i, clamp(w / 0.85)), YT - PH * (i + 0.5 + d), HZ];
+    };
+    const fillLean = (fp) => { const i = Math.min(NP - 1, Math.floor(fp)), w = Math.min(1, fp - i); return (i % 2 ? -1 : 1) * (i < NP - 1 ? 1 - 2 * smooth(0.85, 1, w) : 1); };
+    // once it's painted it beats: lub-dub every 1.5 s
+    const beatAt = (s) => {
+      if (s < F1 + 0.1) return 1;
+      const ph = (s - F1 - 0.1) % 1.5, b = (x) => Math.exp(-(((x - 0.07) / 0.07) ** 2));
+      return 1 + 0.07 * b(ph) + 0.045 * b(ph - 0.27);
+    };
+    // the brush: where its tip is and which way it points (tip → handle), in the palette's own space
+    const BS = 0.68, REST = [-0.1, -0.22, TH + 0.02], DREST = [1, 0.62, 0.06], DHOLD = [0.3, 0.62, 0.75]; // at rest it lies corner to corner
+    const l3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+    const dolTop = (i) => [DOL[i][0], DOL[i][1], TH + RD * 0.55];
+    const hop = (a, b, e, h) => { const p = l3(a, b, e); p[2] += h * Math.sin(Math.PI * e); return p; };
+    const lean = (k) => [DHOLD[0] + 0.2 * k, DHOLD[1], DHOLD[2]];
+    function brushAt(s) {
+      if (s < LIFT) return [REST, DREST];
+      if (s < DIP0) { const e = U.ease.inOut((s - LIFT) / (DIP0 - LIFT)); return [hop(REST, dolTop(PINKI), e, 0.14), l3(DREST, DHOLD, e)]; }
+      if (s < DIP1) { // two dabs and a swirl in the pink
+        const w = (s - DIP0) / (DIP1 - DIP0), p = dolTop(PINKI);
+        p[0] += 0.014 * Math.sin(w * TAU); p[1] += 0.012 * (Math.cos(w * TAU) - 1); p[2] += 0.035 * Math.abs(Math.sin(w * TAU));
+        return [p, DHOLD];
+      }
+      if (s < O0) { const e = U.ease.inOut((s - DIP1) / (O0 - DIP1)); return [hop(dolTop(PINKI), lineBrush(0), e, 0.08), DHOLD]; }
+      if (s < O1) { const u = lineAt(s); return [lineBrush(u), lean(1.25 * OTX[Math.min(NO, Math.round(u * NO))])]; }
+      if (s < F0) { const e = U.ease.inOut((s - O1) / (F0 - O1)); return [hop(lineBrush(1), fillBrush(0), e, 0.04), l3(DHOLD, lean(1), e)]; }
+      if (s < F1) { const fp = fillAt(s); return [fillBrush(fp), lean(fillLean(fp))]; }
+      const e = U.ease.inOut(clamp((s - F1) / (BACK - F1)));
+      return [hop(fillBrush(NP), REST, e, 0.1), l3(lean(fillLean(NP)), DREST, e)];
+    }
+    const place = (p, d) => { const R = orient(d[0], d[1], d[2]); for (let i = 0; i < 9; i++) R[i] *= BS; R[9] = p[0]; R[10] = p[1]; R[11] = p[2]; return R; };
+    return {
+      pts,
+      frame: { w: 1.15, h: 1.17, cy: 0.215 }, float: 0.5, settleS: 0.5, settleY: 0.2, show: BACK + 0.5,
+      cues: [[RISE + POP(0), 'pop'], [RISE + POP(3), 'pop'], [RISE + POP(6), 'pop'], [RISE + LIFT, 'whoosh', 0.4], [RISE + DIP0 + 0.1, 'bloop'],
+        [RISE + O0, 'whoosh', O1 - O0], [RISE + F0, 'scribble', F1 - F0], [RISE + F1, 'chime'], [RISE + F1 + 0.05, 'sparkle'],
+        [RISE + F1 + 0.17, 'thump', 0.35], [RISE + F1 + 0.44, 'thump', 0.25]],
+      pose(t, st = 0) {
+        const s = t - RISE, se = U.ease.inOut(clamp(st));
+        const wob = (1 - U.ease.inOut(clamp((s + 0.3) / 1.1))) * 0.35 * Math.sin(t * 1.3) + 0.04 * Math.sin(t * 0.55) * (1 - se);
+        const base = M.chain(M.ry(wob), M.rx(-lerp(0.3, 1.2, se)), M.S(K)); // it leans back a little (all the way back onto its box as it settles)
+        const [p, d] = brushAt(se > 0 ? 99 : s);
+        const out = [base, M.mul(base, place(p, d))];
+        DOL.forEach(([px, py], i) => { // each dollop squishes on
+          const e = s < 0 ? 0 : U.ease.outBack(clamp((s - POP(i)) / 0.28));
+          out.push(e <= 0.01 ? null : M.chain(base, M.T(px, py, TH), M.S(e, e, e * (1 + 0.3 * Math.sin(Math.PI * clamp((s - POP(i)) / 0.28)))), M.T(-px, -py, -TH)));
+        });
+        return out;
+      },
+      extras(t, plot, P, st = 0) {
+        const s = t - RISE, fade = 1 - smooth(0, 0.6, st), f = P[0];
+        if (s < DIP0 + 0.15 || fade <= 0.01 || !P[1] || !f) return;
+        for (let j = 0; j < 5; j++) { // pink paint on the bristle tips
+          const q = M.apply(P[1], lerp(-BW * 0.8, BW * 0.8, j / 4), 0.006, 0.008);
+          plot(q[0], q[1], q[2], G('#'), PINK[0], PINK[1], PINK[2], 1.1 * fade);
+        }
+        if (s < O0) return;
+        const k = beatAt(s), done = s >= F1, gp = done ? ((s - F1) % 2.4) / 1.2 : 9, gx = lerp(-0.35, 0.35, gp);
+        const gleam = (x, y) => (gp < 1 ? 0.55 * Math.exp(-(((x - (y - HMID) * 0.6 - gx) / 0.035) ** 2)) : 0); // a glint sweeps across now and then
+        const put = (x, y, gl, c, w, a) => { // a heart point (beating round its middle) → the palette's own space; w = how white-hot
+          x *= k; y = HMID + (y - HMID) * k; w = Math.min(1, w);
+          plot(f[0] * x + f[1] * y + f[2] * HZ + f[9], f[3] * x + f[4] * y + f[5] * HZ + f[10], f[6] * x + f[7] * y + f[8] * HZ + f[11],
+            gl, lerp(c[0], 255, w), lerp(c[1], 248, w), lerp(c[2], 240, w), a * fade);
+        };
+        // the outline: a rose band, white-hot where the paint is fresh
+        const u1 = s < O1 ? lineAt(s) : 1, n = Math.floor(u1 * NO);
+        for (let i = 0; i <= n; i++) {
+          const fr = s < O1 ? Math.exp(-((u1 - i / NO) * PER) / 0.05) : 0, nx = OTY[i], ny = -OTX[i], gs = slantM(OTX[i], OTY[i]);
+          for (const o of [-0.013, -0.0045, 0.0045, 0.013]) {
+            const x = OX[i] + nx * o, y = OY[i] + ny * o, gk = gleam(x, y);
+            put(x, y, Math.abs(o) > 0.01 ? gs : hash(i * 3 + o * 1000) < 0.6 ? G('#') : G('%'), ROSE, fr * 0.75 + gk, 1.05 + 0.35 * fr + gk);
+          }
+        }
+        // the fill, pass by pass, with a soft highlight up on the left lobe
+        if (s >= F0) {
+          const fp = done ? NP + 1 : fillAt(s), C = [0, 0, 0];
+          for (let m = 0; m < FX.length; m++) {
+            if (FK[m] > fp) continue;
+            const x = FX[m], y = FY[m], fr = done ? 0 : Math.exp(-(fp - FK[m]) / 0.1), gk = gleam(x, y), tx = hash(m * 1.7);
+            const hl = 0.8 * Math.exp(-((x + 0.1) ** 2 + (y - 0.62) ** 2) / 0.005);
+            C[0] = lerp(PINK[0], BLUSH[0], hl); C[1] = lerp(PINK[1], BLUSH[1], hl); C[2] = lerp(PINK[2], BLUSH[2], hl);
+            put(x, y, tx < 0.5 ? G('#') : tx < 0.8 ? G('%') : G('@'), C, fr * 0.7 + gk, 1.0 + 0.3 * fr + gk);
+          }
+        }
+        if (done) { // a few twinkles round it
+          for (let j = 0; j < 7; j++) {
+            const i = Math.floor(((j + 0.5) / 7) * NO), tw = Math.max(0, Math.sin(t * 2.3 + j * 1.9));
+            put(OX[i] + OTY[i] * 0.05, OY[i] - OTX[i] * 0.05, G('✦'), [255, 236, 246], 0, tw * tw * 1.2);
+          }
+        }
+      },
+    };
+  }
+
   /* ================= the pen ================= */
   // A fountain pen: rose lacquer, gold trim and a gold nib. It comes up capped and turns to write;
-  // the cap slides off and waits to one side; the pen writes three loops of handwriting in glowing
-  // ink and then a star, all in one stroke. As it settles, the cap goes back on and it lies down.
+  // the cap slides off and waits to one side; the pen writes "Amen" in glowing joined-up handwriting
+  // (lifting once to cross the A). As it settles, the cap goes back on and it lies down.
   function pen() {
     const pts = [];
     const LAC = [192, 36, 76], RESIN = [86, 72, 96], GOLD = [246, 202, 104], SLIT = [30, 20, 24];
@@ -527,46 +697,64 @@ const Models = (() => {
       }
     }
 
-    // what it writes, in the plane z = 0 facing us: three loops of handwriting, then a star, in one stroke
-    // (WS: how big the writing is next to the pen; everything below is in the writing's own units, about −0.47 … 0.47 across)
-    const WS = 1.4, wr = (x, y) => [-0.08 + (x + 0.1) * WS, y * WS];
-    const raw = [];
-    for (let th = Math.PI; th <= 7 * Math.PI + 1e-6; th += 0.025) raw.push(wr(-0.57 + 0.022 * (th - Math.PI) - 0.05 * Math.sin(th), -0.02 + 0.115 * Math.cos(th)));
-    const star = (k) => { const a = ((-126 - 36 * k) * Math.PI) / 180, r = k % 2 ? 0.088 : 0.21; return wr(0.175 + Math.cos(a) * r, 0.035 + Math.sin(a) * r); };
-    const [SX, SY] = wr(0.175, 0.035), RO = 0.21 * WS;
-    { // a curve from the last loop into the star's lower-left point
-      const a = raw[raw.length - 1], b = star(0), p1 = [a[0] + 0.12, a[1] - 0.035], p2 = [b[0] - 0.1, b[1] - 0.04];
-      for (let u = 0.04; u <= 1.0001; u += 0.04) {
-        const v = 1 - u;
-        raw.push([v * v * v * a[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u * u * u * b[0], v * v * v * a[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u * u * u * b[1]]);
-      }
+    // what it writes, in the plane z = 0 facing us: "Amen" in joined-up handwriting. The A's two legs, then the
+    // pen lifts (AIR) and comes back to cross it; the crossbar runs on into the m, the e and the n.
+    // A repeated point is a sharp turn. Drawn in rough units, then fitted (WS: how big next to the pen).
+    const AIR = null;
+    const HAND = [
+      [-0.53, -0.15], [-0.49, -0.06], [-0.44, 0.06], [-0.395, 0.17], [-0.37, 0.22], [-0.37, 0.22],           // A: up the left leg
+      [-0.345, 0.15], [-0.31, 0.03], [-0.275, -0.09], [-0.255, -0.15], [-0.255, -0.15], [-0.235, -0.14],   // down the right leg
+      AIR, [-0.47, 0.0],                                                                                     // lift, back to cross it
+      [-0.47, 0.0], [-0.37, 0.014], [-0.27, 0.018], [-0.225, 0.004], [-0.205, -0.03],                       // the crossbar, on into the m
+      [-0.2, -0.15], [-0.2, -0.15], [-0.198, -0.07], [-0.19, -0.035], [-0.172, -0.008], [-0.15, 0.0],          // m
+      [-0.127, -0.008], [-0.11, -0.035], [-0.102, -0.07], [-0.1, -0.15], [-0.1, -0.15], [-0.098, -0.07],
+      [-0.09, -0.035], [-0.072, -0.008], [-0.05, 0.0], [-0.027, -0.008], [-0.01, -0.035], [-0.002, -0.07],
+      [0.0, -0.125], [0.01, -0.148], [0.03, -0.153], [0.055, -0.132],
+      [0.082, -0.1], [0.115, -0.075], [0.135, -0.045], [0.13, -0.015], [0.11, -0.003], [0.088, -0.016],    // e
+      [0.074, -0.055], [0.076, -0.105], [0.092, -0.142], [0.117, -0.155], [0.147, -0.145], [0.167, -0.12],
+      [0.182, -0.085], [0.191, -0.04], [0.195, -0.004], [0.195, -0.004], [0.198, -0.15], [0.198, -0.15],   // n
+      [0.2, -0.07], [0.208, -0.035], [0.226, -0.008], [0.248, 0.0], [0.27, -0.008], [0.287, -0.035],
+      [0.295, -0.07], [0.296, -0.125], [0.306, -0.148], [0.33, -0.156], [0.365, -0.136], [0.4, -0.1],
+    ];
+    const WS = 1.5;
+    const raw = [], air = [];
+    {
+      const P = HAND.filter(Boolean), X0 = Math.min(...P.map((q) => q[0])), X1 = Math.max(...P.map((q) => q[0]));
+      const Y0 = Math.min(...P.map((q) => q[1])), Y1 = Math.max(...P.map((q) => q[1])), fs = 0.92 / (X1 - X0);
+      const wr = ([x, y]) => [0.04 + (x - (X0 + X1) / 2) * fs * WS, 0.03 + (y - (Y0 + Y1) / 2) * fs * WS];
+      // a smooth (Catmull-Rom) line through the points of each piece; AIR marks a hop through the air between pieces
+      const pieces = [[]];
+      for (const q of HAND) if (q) pieces[pieces.length - 1].push(wr(q)); else pieces.push([]);
+      pieces.forEach((K, pi) => {
+        if (pi > 0) { const a = raw[raw.length - 1], b = K[0]; for (let u = 0.1; u < 0.95; u += 0.1) { raw.push([lerp(a[0], b[0], u), lerp(a[1], b[1], u)]); air.push(1); } }
+        for (let k = 0; k < K.length - 1; k++) {
+          const p0 = K[Math.max(0, k - 1)], p1 = K[k], p2 = K[k + 1], p3 = K[Math.min(K.length - 1, k + 2)];
+          for (let u = 0; u < 1; u += 0.125) {
+            const u2 = u * u, u3 = u2 * u;
+            const c = (a, b, cc, d) => 0.5 * (2 * b + (-a + cc) * u + (2 * a - 5 * b + 4 * cc - d) * u2 + (-a + 3 * b - 3 * cc + d) * u3);
+            raw.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1])]); air.push(0);
+          }
+        }
+        raw.push(K[K.length - 1]); air.push(0);
+      });
     }
-    const s0 = raw.length - 1;
-    for (let k = 1; k <= 10; k++) raw.push(star(k));
-    // the same line as evenly spaced dots, each with the glyph for its direction and how far into the star it is
-    const DS = 0.0055, IX = [], IY = [], IG = [], IS = [];
+    // the same line as evenly spaced dots, each with the glyph for its direction; IA: in the air (no ink)
+    const DS = 0.0055, IX = [], IY = [], IG = [], IA = [];
     for (let i = 1, acc = 0, next = 0; i < raw.length; i++) {
       const [ax, ay] = raw[i - 1], [bx, by] = raw[i], L = Math.hypot(bx - ax, by - ay);
       if (L < 1e-9) continue;
       const g = slantM(bx - ax, by - ay);
       for (; next <= acc + L; next += DS) {
         const u = (next - acc) / L;
-        IX.push(ax + (bx - ax) * u); IY.push(ay + (by - ay) * u); IG.push(g); IS.push(i > s0 ? 1 : 0);
+        IX.push(ax + (bx - ax) * u); IY.push(ay + (by - ay) * u); IG.push(g); IA.push(air[i] || air[i - 1] ? 1 : 0);
       }
       acc += L;
     }
-    const NS = IX.length, iStar = IS.indexOf(1), IC = IX.map((_, i) => clamp((i - iStar + 10) / 20));
-    // the inside of the star, which glows once it's drawn
-    const inStar = (x, y) => {
-      let inside = false;
-      for (let k = 0, j = 9; k < 10; j = k++) {
-        const [xi, yi] = star(k), [xj, yj] = star(j);
-        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-      }
-      return inside;
-    };
-    const FILL = [];
-    for (let x = SX - RO; x <= SX + RO; x += 0.024) for (let y = SY - RO; y <= SY + RO; y += 0.024) if (inStar(x, y)) FILL.push([x, y, hash(x * 91 + y * 37)]);
+    const NS = IX.length, XL = Math.min(...IX), XR = Math.max(...IX), YB = Math.min(...IY);
+    const IC = IX.map((x) => (x - XL) / (XR - XL)); // the ink shades from rose (the A) to gold (the n)
+    // how high the nib is off the paper: up over the hop, easing up and down round it
+    const LIFT = IA.map((_, i) => { let m = 0; for (let k = -14; k <= 14; k++) if (IA[i + k]) m = Math.max(m, 1 - Math.abs(k) / 15); return m; });
+    const WC = [(XL + XR) / 2, (YB + Math.max(...IY)) / 2]; // the word's middle
 
     const W0 = 1.45, W1 = 4.65; // the writing starts and ends (seconds after it has risen)
     const inkAt = (s) => { const x = clamp((s - W0) / (W1 - W0)); return lerp(x, U.ease.inOut(x), 0.4); };
@@ -578,7 +766,7 @@ const Models = (() => {
       return [DW[0] + (0.12 * dx) / l, DW[1] + (0.12 * dy) / l, DW[2]];
     };
     // where the nib is: over the start, at the end, and afterwards, when the pen lies under what it wrote like an underline
-    const START = at(0), HOVER = [START[0] + 0.05, START[1] + 0.09, 0.12], END = at(1), REST = [-0.36, -0.34, 0.05], DR = [1, 0.04, 0];
+    const START = at(0), HOVER = [START[0] + 0.05, START[1] + 0.09, 0.12], END = at(1), REST = [-0.36, YB - 0.07, 0.05], DR = [1, 0.04, 0];
     const CAP_AT = [0, -0.5, 0], CAP_DIR = [0, -1, 0]; // the cap waits in the open box, its top peeping out
     const PS = 0.78; // the pen's size
     const l3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -595,7 +783,7 @@ const Models = (() => {
         let nib, d;
         if (s < 1.05) { nib = l3(FLAT, HOVER, turn); d = l3(DH, DW, turn); nib[1] += bob * (1 - turn); }
         else if (s < W0) { nib = l3(HOVER, START, down); d = DW; }
-        else if (s < W1) { const p = inkAt(s); nib = at(p); d = lean(p); }
+        else if (s < W1) { const p = inkAt(s); nib = at(p); d = lean(p); nib[2] += 0.07 * LIFT[Math.round(p * (NS - 1))]; }
         else { nib = l3(END, REST, up); nib[1] += bob * up; nib[2] += 0.18 * Math.sin(Math.PI * up); d = l3(lean(1), DR, up); }
         const se = U.ease.inOut(clamp((st - 0.35) / 0.65)); // settling: it lies down flat again
         if (se > 0) { nib = l3(nib, FLAT, se); d = l3(d, DH, se); }
@@ -625,12 +813,14 @@ const Models = (() => {
         if (s < W0 || fade <= 0.01) return;
         const done = s >= W1, n = done ? NS : Math.max(1, Math.floor(inkAt(s) * (NS - 1)) + 1);
         const gleam = done ? (((s - W1) * 0.5) % 1.7) * NS : -1e9; // once it's written, a gleam runs along the line now and then
-        for (let i = 0; i < n; i++) { // the ink: rose for the handwriting, gold for the star, white-hot where it's fresh
+        for (let i = 0; i < n; i++) { // the ink: rose at the A to gold at the n, white-hot where it's fresh
+          if (IA[i]) continue;
           const fresh = Math.exp(-((n - 1 - i) * DS) / 0.045), c = IC[i], g = (i - gleam) / 16, w = fresh * 0.7;
           const k = (0.95 + 0.3 * fresh + (done ? 0.7 * Math.exp(-g * g) : 0)) * fade;
           plot(IX[i], IY[i], 0, IG[i], 255, lerp(lerp(118, 214, c), 250, w), lerp(lerp(150, 120, c), 235, w), k);
         }
-        if (!done) { // a spark at the nib, and a few falling off behind it
+        if (!done) { // a spark at the nib, and a few falling off behind it (not while it's lifted)
+          if (IA[n - 1]) return;
           const x = IX[n - 1], y = IY[n - 1];
           plot(x, y, 0.006, G(((t * 14) | 0) % 2 ? '✦' : '*'), 255, 250, 232, 1.25 * fade);
           for (let j = 0; j < 4; j++) {
@@ -639,20 +829,17 @@ const Models = (() => {
           }
           return;
         }
-        // the finished star glows inside, twinkles on its points, and a ring of sparkles bursts out of it
+        // once it's written: twinkles at the top of the A and the end of the n, and a ring of sparkles bursts out of the word
         const e = s - W1, on = U.ease.out(clamp(e / 0.5));
-        for (const [x, y, h] of FILL) {
-          const tw = 0.5 + 0.5 * Math.sin(t * 3 + h * 40);
-          plot(x, y, -0.004, h < 0.2 ? G('*') : G('·'), 255, 224, 150, (0.35 + 0.35 * tw) * on * fade);
-        }
-        for (let k = 0; k < 10; k += 2) {
-          const [x, y] = star(k), tw = Math.max(0, Math.sin(t * 2.2 + k * 1.3));
-          plot(x, y, 0.008, G('✦'), 255, 248, 220, (0.4 + 0.9 * tw * tw) * on * fade);
-        }
-        if (e < 0.9) {
-          for (let j = 0; j < 16; j++) {
-            const an = (j / 16) * TAU + 0.2, r = 0.16 + 0.3 * U.ease.out(e / 0.9);
-            plot(SX + Math.cos(an) * r, SY + Math.sin(an) * r, 0.02, G(j % 2 ? '✦' : '·'), 255, 230, 170, (1 - e / 0.9) * 1.2 * fade);
+        const tips = [[IX[IY.indexOf(Math.max(...IY))], Math.max(...IY)], [IX[NS - 1], IY[NS - 1]]];
+        tips.forEach(([x, y], q) => {
+          const tw = Math.max(0, Math.sin(t * 2.2 + q * 2.1));
+          plot(x + 0.02, y + 0.03, 0.008, G('✦'), 255, 248, 220, (0.4 + 0.9 * tw * tw) * on * fade);
+        });
+        if (e < 1.1) {
+          for (let j = 0; j < 22; j++) {
+            const an = (j / 22) * TAU + 0.2, r = U.ease.out(e / 1.1);
+            plot(WC[0] + Math.cos(an) * (0.3 + 0.45 * r), WC[1] + Math.sin(an) * (0.12 + 0.22 * r), 0.02, G(j % 2 ? '✦' : '·'), 255, 230, 170, (1 - e / 1.1) * 1.2 * fade);
           }
         }
       },
@@ -737,16 +924,10 @@ const Models = (() => {
         const base = M.chain(M.T(0, -0.03 * kick * Math.abs(Math.cos(a * 16)), 0), M.ry(wob), M.rx(-0.08 - 0.1 * kick * Math.sin(a * 18)));
         return [base, M.chain(base, M.T(HX, HY, 0), M.rz(openA(s)), M.T(-HX, -HY, 0))];
       },
-      extras(t, plot) { // the clap: a flash along the sticks, impact lines at their tip, then sparks and little stars fly out
+      extras(t, plot) { // the clap: a flash along the sticks, then sparks and little stars fly out
         const a = t - RISE - CLAP;
         if (a < 0 || a > 1.5) return;
         if (a < 0.16) for (let x = x0 + 0.06; x <= x1; x += 0.016) plot(x, HY + 0.02, zf + 0.03, G('='), 255, 250, 230, 1.6 * (1 - a / 0.16));
-        if (a < 0.32) {
-          for (let j = 0; j < 7; j++) {
-            const an = -0.9 + j * 0.42, ca = Math.cos(an), sa = Math.sin(an), r0 = 0.07 + 0.35 * a, gl = slantM(ca, sa);
-            for (let r = r0; r < r0 + 0.13; r += 0.012) plot(x1 + 0.02 + ca * r, HY + sa * r, zf + 0.04, gl, 255, 252, 240, 1.7 * (1 - a / 0.32));
-          }
-        }
         for (let j = 0; j < 44; j++) {
           const life = 0.7 + 0.7 * hash(j + 7);
           if (a > life) continue;
@@ -966,7 +1147,7 @@ const Models = (() => {
     };
   }
 
-  const BUILD = { fish, book, artset, pen, clapper, bone, ball, jack };
+  const BUILD = { fish, book, artset, palette, pen, clapper, bone, ball, jack };
   const cache = {};
   function get(kind, opts = {}) {
     if (!BUILD[kind]) return null;

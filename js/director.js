@@ -95,20 +95,31 @@ const Director = (() => {
     World.giftSeek(i, t);
   }
 
-  // One gift: it drops in, the name and role appear, it opens (world.js) and the present comes
-  // out (models.js), then the line about the present (gift.label) and the message.
+  // what shows under the message once the present is out: the line about the present (gift.label), then the giftline
+  const afterLines = (m) => [(m.gift || {}).label, m.giftline].map((x) => String(x || '').trim()).filter(Boolean);
+
+  // One gift (already under the tree: the wish brought it): the camera goes to it, the name and role
+  // appear, then the message (line). It opens (world.js), the present comes out (models.js), and the
+  // giftline appears under the message; both stay until the next gift.
   async function giftReveal(run, i, m) {
     clearText();
     World.focusGift(i);
     await run.wait(1300);
-    World.dropGift(i);
-    Sound.drop();
-    await run.wait(650);
+    if (!World.gifts.list[i].shown) { // (only if the wish was skipped past it somehow)
+      World.dropGift(i);
+      Sound.drop();
+      await run.wait(650);
+    }
     Titles.show(String(m.name || '').toUpperCase(), { color: m.color, maxH: 0.085 });
     Sound.sparkle();
     await run.wait(700);
     if (m.role) Say.role(m.role);
-    await run.wait(1000);
+    await run.wait(900);
+    const after = afterLines(m);
+    if (m.line) {
+      Say.caption(m.line, after[after.length - 1]);
+      await run.wait(U.clamp(readMs(m.line) * 0.45, 1600, 3200));
+    }
     const R = World.openGift(i);
     Tween.to(World.spot, { k: 1 }, 1200);
     // the camera moves in: to the box and the sign on its spring first if it has a tease, then up to the present
@@ -117,13 +128,13 @@ const Director = (() => {
       await until(run, i, R.beats[b]);
       if (R.jack && b === R.jack - 1 && R.model) World.frameGift(i, 2000);
     }
-    const g = m.gift || {};
-    if (g.label) {
-      Say.caption(g.label);
-      await run.wait(U.clamp(readMs(g.label), 2600, 4200));
+    const show = m.line ? (x) => Say.sub(x) : (x) => Say.caption(x);
+    for (let k = 0; k < after.length; k++) {
+      show(after[k]);
+      if (k < after.length - 1) await run.wait(U.clamp(readMs(after[k]), 2600, 4200));
     }
-    if (m.line) Say.caption(m.line);
-    await run.wait(Math.max(SET.cardSeconds * 1000, readMs(m.line)));
+    const last = after[after.length - 1];
+    await run.wait(last ? Math.max(SET.cardSeconds * 1000, readMs(last)) : 2600);
     World.settleGift(i);
     Tween.to(World.spot, { k: 0 }, 1200);
   }
@@ -178,6 +189,9 @@ const Director = (() => {
     async gifts(run, ch) {
       clearText();
       World.cam.auto = false;
+      // the wish: a falling star crosses the sky and bursts into one small star per gift; each lands as its gift
+      try { await run.wait(World.wish.start() * 1000); } catch (e) { World.wish.finish(false); throw e; }
+      World.wish.finish();
       World.warmGifts(); // build the presents now, while the title shows
       Sound.chime();
       if (ch.title) Titles.show(ch.title);
@@ -516,6 +530,8 @@ const Director = (() => {
     Tween.killAll();
     prepare(Math.max(0, C.chapters.findIndex((c) => c.id === 'gifts')), true);
     World.warmGifts();
+    World.wish.start(1e9); World.wish.finish(false); // every gift already under the tree, closed
+    Tween.killAll();
     World.openAllGifts(i);
     World.cam.auto = false;
     S.busy = true;
@@ -533,8 +549,22 @@ const Director = (() => {
     World.showGiftAt(i, at);
     Titles.show(String(m.name || '').toUpperCase(), { color: m.color, maxH: 0.085 });
     if (m.role) Say.role(m.role);
-    const g = m.gift || {}, R = World.giftClock(i), last = World.gifts.list[i].plan.end;
-    if (R >= last) Say.caption(g.label && R < last + 3 ? g.label : m.line);
+    const R = World.giftClock(i), last = World.gifts.list[i].plan.end, after = afterLines(m);
+    const sub = after.length ? after[R < last + 3 ? 0 : after.length - 1] : '';
+    if (m.line) { Say.caption(m.line, after[after.length - 1]); if (R >= last && sub) Say.sub(sub); }
+    else if (R >= last && sub) Say.caption(sub);
+  }
+
+  // for testing: ?wish=4.3 freezes the falling star 4.3 seconds in (the gifts chapter's opening)
+  function previewWish(at) {
+    if (S.mode === 'intro') begin(false);
+    Tween.killAll();
+    prepare(Math.max(0, C.chapters.findIndex((c) => c.id === 'gifts')), true);
+    S.busy = true;
+    updateUI();
+    Titles.clear();
+    $('start').style.display = 'none';
+    World.wish.start(at);
   }
 
   function relayout() {
@@ -547,7 +577,7 @@ const Director = (() => {
   }
 
   return {
-    S, SET, EMOJI, init, begin, next, trigger, playIndex, reset, relayout, toast, jumpTo, previewBuild, previewGift,
+    S, SET, EMOJI, init, begin, next, trigger, playIndex, reset, relayout, toast, jumpTo, previewBuild, previewGift, previewWish,
     get mode() { return S.mode; },
   };
 })();

@@ -29,6 +29,96 @@
   <div id="caption" class="fx" aria-live="polite"></div>
   <div id="fine"></div>
 
+  <!-- secret password prompt (upper top) + Charl's Romantic Storybook & Illustrated Letter -->
+  <canvas id="storybookBg" aria-hidden="true"></canvas>
+
+  <form id="secretPrompt" autocomplete="off" aria-label="Secret password prompt for Charl">
+    <div class="sp-head">
+      <span class="sp-badge" id="spLabel">♥ For Charl</span>
+      <button type="button" class="sp-close" id="spClose" title="Close (Esc)" aria-label="Close">×</button>
+    </div>
+    <div class="sp-row">
+      <input type="text" id="spInput" placeholder="Enter our secret line…" spellcheck="false" autocomplete="off" />
+      <button type="submit" class="sp-btn">Open</button>
+    </div>
+    <div class="sp-msg" id="spMsg" aria-live="polite"></div>
+  </form>
+
+  <section id="secretStage" aria-label="Romantic storybook letter for Charl">
+    <div class="sb-topbar">
+      <div class="sb-tabs">
+        <button type="button" class="sb-tab on" id="sbTabBook">
+          <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5C3.8 2.8 6.2 3 8 4.2C9.8 3 12.2 2.8 14 3.5V12.5C12.2 11.8 9.8 12 8 13.2C6.2 12 3.8 11.8 2 12.5V3.5Z"/><path d="M8 4.2V13.2"/></svg>
+          <span>Storybook</span>
+        </button>
+        <button type="button" class="sb-tab" id="sbTabLetter">
+          <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.5" width="12" height="9" rx="1.5"/><path d="M2.5 4.2L8 8.5L13.5 4.2"/></svg>
+          <span>Full Letter</span>
+        </button>
+      </div>
+      <button type="button" class="sb-exit" id="scReturnTop" title="Return to Tree (Esc)" aria-label="Return to Tree"><span class="sb-exit-lbl">Return to Tree </span>×</button>
+    </div>
+
+    <!-- View 1: Open Two-Page Hardcover Storybook -->
+    <div id="sbBookWrap">
+      <div class="sb-book" id="sbBook">
+        <div class="sb-page sb-left" id="sbLeftPage">
+          <div class="sb-polaroid" id="sbPolaroid">
+            <span class="sb-corner tl"></span><span class="sb-corner tr"></span>
+            <span class="sb-corner bl"></span><span class="sb-corner br"></span>
+            <div class="sb-pic-box" id="sbPicBox"></div>
+            <p class="sb-pic-cap" id="sbPicCap"></p>
+          </div>
+        </div>
+        <div class="sb-spine" aria-hidden="true"></div>
+        <div class="sb-page sb-right" id="sbRightPage">
+          <div class="sb-ch-head">
+            <span class="sb-ch-num" id="sbChNum">Page I of V</span>
+            <span class="sb-orn">❦</span>
+          </div>
+          <div class="sb-prose" id="scBody"></div>
+          <div class="sb-nav">
+            <button type="button" class="sb-nav-btn ghost" id="scPrev">← Back</button>
+            <div class="sc-dots" id="scDots"></div>
+            <button type="button" class="sb-nav-btn primary" id="scNext">Turn Page →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 2: Full Continuous Illustrated Romantic Letter (picture alongside every paragraph) -->
+    <div id="secretFinale">
+      <article class="fl-sheet" id="flSheet">
+        <header class="fl-head">
+          <span class="fl-crest" aria-hidden="true">❦</span>
+          <h2 class="fl-title" id="flTitle">For My Sweet Charl</h2>
+          <p class="fl-sub" id="flSub">We Have All the Time in the World</p>
+        </header>
+        <div class="fl-rows" id="sfBody"></div>
+        <footer class="fl-foot">
+          <div class="fl-sig-block">
+            <p class="fl-signoff" id="flSignOff">From the person who loves you so much,</p>
+            <div class="fl-sig-wrap">
+              <span class="fl-sig" id="flSig">Juric</span>
+              <span class="fl-wax" aria-hidden="true">♥</span>
+            </div>
+          </div>
+          <div class="fl-actions">
+            <button type="button" class="sb-nav-btn ghost" id="scReplay">
+              <svg class="sb-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5C3.8 2.8 6.2 3 8 4.2C9.8 3 12.2 2.8 14 3.5V12.5C12.2 11.8 9.8 12 8 13.2C6.2 12 3.8 11.8 2 12.5V3.5Z"/><path d="M8 4.2V13.2"/></svg>
+              <span>View as Storybook</span>
+            </button>
+            <button type="button" class="sb-nav-btn primary" id="scReturn">✦ Return to Christmas Tree</button>
+          </div>
+        </footer>
+      </article>
+    </div>
+
+    <div id="secretZoom" role="dialog" aria-label="Enlarged photo">
+      <img id="szImg" alt="Memory with Charl" />
+    </div>
+  </section>
+
   <!-- controls -->
   <div id="brand"></div>
   <div id="tools">
@@ -74,6 +164,7 @@
   <script src="js/text.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/hands.js"></script>
+  <script src="js/storybook.js"></script>
   <script src="js/director.js"></script>
   <script src="js/main.js"></script>
 </body>

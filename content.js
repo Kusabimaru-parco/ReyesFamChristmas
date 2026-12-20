@@ -93,7 +93,7 @@ window.GIFT = {
       giftline: "Pampaganda ng aquarium!",
     },
     {
-      name: "Charla Reyes", role: "Twin · My best friend and **t*** ***e", color: "#b98cff", ribbon: "#ffffff",
+      name: "Charla Reyes", role: "Twin · My best friend and ______ ____", color: "#b98cff", ribbon: "#ffffff",
       gift: { model: "palette", label: "" },
       line: "Thank you talaga Charl! Gift ka talaga ni God sakin!",
       giftline: "Proud ako palagi sayo! ",
@@ -101,14 +101,14 @@ window.GIFT = {
     {
       name: "Chelsea Reyes", role: "Twin", color: "#b98cff", ribbon: "#f6d38b",
       gift: { model: "book", cover: "", label: "" },
-      line: "Thank you Chelsea! Kahit di man tayo lagi nag daldalan, just know that I appreciate you! ",
+      line: "Thank you Chelsea! Kahit di man tayo lagi nag daldalan, just know that I appreciate you twin! ",
       giftline: "Mag aral nang mabuti upang buhay ay bumuti! XD",
     },
     {
       name: "Alaina Reyes", role: "The youngest · Tenten", color: "#4fd1a1", ribbon: "#ff8fb1",
       gift: { model: "clapper", slate: "TENTEN", label: "" },
-      line: "Ten out of ten mga luto mo Tenten!",
-      giftline: "Isa kang Film enthusiast!",
+      line: "Kaya pala Tenten kasi 10 out of 10 mga luto!",
+      giftline: "Isa kang Film enthusiast my niggling!",
     },
   ],
 
@@ -136,11 +136,50 @@ window.GIFT = {
   },
 
   // A hidden extra (🤟 "I love you" sign, or the L key). Set enabled: false to remove it.
+  // Opening it shows the "For Charl" password prompt at the top first, then opens her romantic storybook letter.
   secret: {
     enabled: true,
     gesture: "love",
-    title: "CHARLA",
-    line: "Thank you for bringing me into the most wonderful family. I love you.",
+    promptLabel: "For Charl",
+    password: "We have all the time in the world",
+    title: "For My Sweet Charl",
+    subtitle: "We Have All the Time in the World",
+    signOff: "From the person who loves you so much,",
+    signature: "Juric",
+    // Music-box cover of "Sparkle" by RADWIMPS (Your Name OST), converted from your video!
+    // (Set to "" anytime if you want the built-in synthesized piano version instead.)
+    music: "assets/sparkle.mp3",
+    // Each page of the storybook pairs one picture with one paragraph.
+    // To put your own pictures in later: place the image files in "assets/" and set photo: "assets/your-photo.jpg"
+    // (assets/charla-1.jpg … assets/charla-4.jpg are also ready in assets/ whenever you want to use them!).
+    // While photo is "" (or the file isn't there yet), a sweet romantic placeholder is shown.
+    pages: [
+      {
+        photo: "assets/memory1.jpg",
+        caption: "Where our journey began",
+        text: "For my sweet Charl, we started our journey together as best friends, when I first met you, I always thought of your kakulitan, you are so cute, and pretty. I love the way you dress, your skin, and your special smile. It lights up my whole world. Especially that scene in my head where I am watching you walk towards me, my world slows down and telling myself that you are so beautiful. You quickly became my only favorite.",
+      },
+      {
+        photo: "assets/memory2.jpg",
+        caption: "Our first 'friend date'",
+        text: "You were actually right what you've said last year, when I said that I was happy to have met you, I said it from my heart, and you replied 'Thank youu! Masaya rin ako na meet kita. Ikaw first new friend ko e.(Also your future husband Hehe) Hindi yan sana kasi mas masaya talaga!!' You are so cute! I really love you even if it was as a friend. Remember that? 'may aaminin ako sayo' Hehe. I almost slipped! then eventually the MOA date, yes its a date! a friend date? Aysus",
+      },
+      {
+        photo: "assets/memory3.jpg",
+        caption: "Sundays, trips & family",
+        text: "And then I remember the time I confessed to your family and officially began our courtship stage, I remember how I conquered your sadness. You were smiling as I went home. We keep bonding together the Sunday Churches, family events the family trips we've been at, it was all so fun. Now that this year might come to a close, our never ending story and eternal love will continue on forever. I really appreciate everything about you Charl. All the effort I'll never regret",
+      },
+      {
+        photo: "assets/memory4.jpg",
+        caption: "All the time in the world",
+        text: "Even though di man natuloy lahat ng plans, don't worry my love, this is it mas magiging masaya pa next year and so on! and remember what you told me that 'We have all the time in the world'",
+      },
+      {
+        photo: "assets/memory5.jpg",
+        caption: "My missing piece, for eternity",
+        text: "I love you Charl my sweet cute pretty baby beautiful wifey one and only love of my life! Because of you, I found my purpose to smile. Its just really you Charl, my love of my life All these days, we carry each others backs, remember its ok to take one step back, but always follow it up with 2 steps forward. I'm so proud that I finally found you, you are the missing piece of my soul Charl. I love you for eternity.",
+      },
+    ],
   },
 
   settings: {

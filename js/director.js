@@ -13,9 +13,17 @@ const Director = (() => {
   const SET = Object.assign({ music: true, volume: 0.7, holdMs: 600, cardSeconds: 6, autoRotate: true }, C.settings || {});
   const EMOJI = { open: '✋', point: '☝️', victory: '✌️', thumb: '👍', two_open: '🙌', heart: '🫶', love: '🤟', fist: '✊' };
   const NAMES = { open: 'Open hand', point: 'Point up', victory: 'Peace sign', thumb: 'Thumbs up', two_open: 'Both hands open', heart: 'Heart with both hands', love: 'I-love-you sign', fist: 'Fist' };
-  const S = { mode: 'intro', busy: false, runId: 0, done: new Set(), skipFn: null, camera: false };
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  const S = { mode: 'intro', busy: false, runId: 0, done: new Set(), skipFn: null, camera: false, promptOpen: false, secretStep: 0, secretView: 'book' };
   const $ = (id) => document.getElementById(id);
   const secretOn = () => !!(C.secret && C.secret.enabled);
+  const normPw = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+  function secretPages() {
+    const s = C.secret || {};
+    if (Array.isArray(s.pages) && s.pages.length) return s.pages;
+    if (Array.isArray(s.acts) && s.acts.length) return s.acts.map((a) => ({ photo: '', caption: a.kicker || '', text: a.text }));
+    return s.line ? [{ photo: '', caption: '', text: s.line }] : [];
+  }
 
   class Cancel extends Error {}
 
@@ -245,17 +253,239 @@ const Director = (() => {
       await run.wait(1200);
     },
 
-    async secret(run) {
-      const s = C.secret;
-      clearText();
-      World.hearts.emit(70);
-      Sound.sparkle();
-      Titles.show(s.title, { color: '#ff8fb1' });
-      await run.wait(900);
-      Say.caption(s.line);
-      await run.wait(readMs(s.line) + 1200);
+    async secret() {
+      openSecretPrompt();
     },
   };
+
+  /* ---------------- Charl's secret prompt & Romantic Storybook Letter ---------------- */
+  function openSecretPrompt() {
+    if (!secretOn() || S.mode === 'intro' || S.mode === 'secret') return false;
+    const s = C.secret || {};
+    S.promptOpen = true;
+    $('spLabel').textContent = `♥ ${s.promptLabel || 'For Charl'}`;
+    const form = $('secretPrompt'), inp = $('spInput'), msg = $('spMsg');
+    form.classList.remove('shake', 'unlocked');
+    msg.textContent = '';
+    msg.classList.remove('show');
+    inp.value = '';
+    form.classList.add('show');
+    Sound.preload((s && s.music) || '');
+    Sound.chime();
+    setTimeout(() => { if (S.promptOpen) inp.focus(); }, 45);
+    return true;
+  }
+
+  function closeSecretPrompt() {
+    if (!S.promptOpen) return;
+    S.promptOpen = false;
+    const form = $('secretPrompt'), inp = $('spInput'), msg = $('spMsg');
+    form.classList.remove('show', 'shake', 'unlocked', 'instant');
+    msg.classList.remove('show');
+    inp.value = '';
+    inp.blur();
+  }
+
+  function submitSecretPrompt(e) {
+    if (e) e.preventDefault();
+    if (!S.promptOpen) return;
+    const s = C.secret || {};
+    const want = normPw(s.password || 'We have all the time in the world');
+    const got = normPw($('spInput').value);
+    const form = $('secretPrompt'), msg = $('spMsg');
+    if (!got || got !== want) {
+      Sound.thump(0.16);
+      form.classList.remove('shake');
+      void form.offsetWidth;
+      form.classList.add('shake');
+      msg.textContent = 'Only Charl knows this secret line ♥';
+      msg.classList.add('show');
+      $('spInput').select();
+      return;
+    }
+    form.classList.remove('shake');
+    form.classList.add('unlocked');
+    msg.textContent = '♥ We have all the time in the world ♥';
+    msg.classList.add('show');
+    $('spInput').blur();
+    Sound.primeTrack((s && s.music) || '');
+    Sound.sparkle();
+    setTimeout(() => {
+      closeSecretPrompt();
+      startSecret(0, false);
+    }, 380);
+  }
+
+  function makePlaceholderEl(idx, customPath) {
+    const ph = document.createElement('div');
+    ph.className = 'sb-placeholder';
+    const rn = ROMAN[idx] || String(idx + 1);
+    const sub = customPath ? U.esc(customPath) : 'Photo Placeholder';
+    ph.innerHTML = `
+      <svg class="sb-ph-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect x="8" y="12" width="48" height="40" rx="5" stroke="#b56576" stroke-width="1.6" stroke-dasharray="3 3" opacity=".65"/>
+        <path d="M32 41.5C32 41.5 20 33.8 20 26.2C20 22.6 22.8 20 26.2 20C28.5 20 30.7 21.3 32 23.4C33.3 21.3 35.5 20 37.8 20C41.2 20 44 22.6 44 26.2C44 33.8 32 41.5 32 41.5Z" fill="#e8b4bc" stroke="#9e4756" stroke-width="1.6"/>
+        <path d="M16 46C22 42 27 44 32 44C37 44 42 42 48 46" stroke="#c9965b" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <div class="sb-ph-num">Memory ${rn}</div>
+      <div class="sb-ph-hint">${sub}</div>
+    `;
+    return ph;
+  }
+
+  function fillPictureBox(box, pageObj, idx) {
+    box.innerHTML = '';
+    const url = String((pageObj && pageObj.photo) || '').trim();
+    if (!url) {
+      box.appendChild(makePlaceholderEl(idx, ''));
+      return;
+    }
+    const im = new Image();
+    im.alt = (pageObj && pageObj.caption) || `Memory ${idx + 1}`;
+    im.onload = () => {
+      box.innerHTML = '';
+      im.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        $('szImg').src = url;
+        $('secretZoom').classList.add('show');
+        Sound.sparkle();
+      });
+      box.appendChild(im);
+    };
+    im.onerror = () => {
+      box.innerHTML = '';
+      box.appendChild(makePlaceholderEl(idx, url));
+    };
+    im.src = url;
+  }
+
+  function syncSecretTabs() {
+    const isBook = S.secretView === 'book';
+    $('sbTabBook').classList.toggle('on', isBook);
+    $('sbTabLetter').classList.toggle('on', !isBook);
+    $('sbBookWrap').classList.toggle('show', isBook);
+    $('secretFinale').classList.toggle('show', !isBook);
+  }
+
+  function showStoryPage(idx, dir = 0) {
+    const pages = secretPages();
+    if (!pages.length) { showFullLetter(true); return; }
+    idx = U.clamp(idx, 0, pages.length - 1);
+    S.secretStep = idx;
+    S.secretView = 'book';
+    syncSecretTabs();
+    $('secretZoom').classList.remove('show');
+
+    const pg = pages[idx];
+    const book = $('sbBook');
+    book.classList.remove('turn-next', 'turn-prev');
+    if (dir !== 0) {
+      void book.offsetWidth;
+      book.classList.add(dir > 0 ? 'turn-next' : 'turn-prev');
+      Sound.flip();
+    }
+
+    const pol = $('sbPolaroid');
+    pol.style.setProperty('--tilt', idx % 2 === 0 ? '-1.7deg' : '1.6deg');
+    fillPictureBox($('sbPicBox'), pg, idx);
+    $('sbPicCap').textContent = pg.caption || `Memory ${ROMAN[idx] || idx + 1}`;
+    $('sbChNum').textContent = `Page ${ROMAN[idx] || idx + 1} of ${ROMAN[pages.length - 1] || pages.length}`;
+
+    const body = $('scBody');
+    body.innerHTML = '';
+    String(pg.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).forEach((para) => {
+      const p = document.createElement('p');
+      p.textContent = para;
+      body.appendChild(p);
+    });
+    body.scrollTop = 0;
+
+    $('scPrev').disabled = idx === 0;
+    $('scNext').textContent = idx < pages.length - 1 ? 'Turn Page →' : 'Read Full Letter ✦';
+
+    const dots = $('scDots');
+    dots.innerHTML = '';
+    pages.forEach((p, i) => {
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'sc-dot' + (i === idx ? ' on' : i < idx ? ' seen' : '');
+      d.title = p.caption || `Page ${i + 1}`;
+      d.setAttribute('aria-label', `Page ${i + 1}`);
+      d.addEventListener('click', () => {
+        if (i !== S.secretStep) showStoryPage(i, i > S.secretStep ? 1 : -1);
+      });
+      dots.appendChild(d);
+    });
+  }
+
+  function showFullLetter(instant = false) {
+    S.secretView = 'letter';
+    S.secretStep = secretPages().length;
+    syncSecretTabs();
+    $('secretFinale').scrollTop = 0;
+    if (!instant) {
+      Sound.flip();
+      Sound.sparkle();
+    }
+  }
+
+  function startSecret(startStep = 0, instant = false) {
+    S.runId++;
+    S.busy = false;
+    S.skipFn = null;
+    closeSecretPrompt();
+    if (S.mode === 'finale') {
+      Say.clearFinale();
+      World.mosaic.stop();
+      World.heart.reset();
+      World.tree.alpha = 1;
+      for (const sys of [World.lights, World.star, World.gifts, World.floor, World.snow]) sys.alpha = 1;
+    }
+    clearText();
+    S.mode = 'secret';
+    document.body.classList.remove('finale');
+    document.body.classList.add('secret-mode');
+    if (!instant) $('secretStage').classList.remove('instant');
+    Sound.setTheme('sparkle', (C.secret && C.secret.music) || '');
+    if (!instant) Sound.bChime();
+
+    buildFullLetterDOM();
+    StorybookBg.open(instant);
+    $('secretStage').classList.add('show');
+    updateUI();
+
+    const pages = secretPages();
+    if (startStep >= pages.length) showFullLetter(true);
+    else showStoryPage(startStep, 0);
+  }
+
+  function advanceSecret() {
+    if (S.mode !== 'secret' || S.secretView !== 'book') return;
+    const pages = secretPages();
+    if (S.secretStep < pages.length - 1) showStoryPage(S.secretStep + 1, 1);
+    else showFullLetter(false);
+  }
+
+  function prevSecret() {
+    if (S.mode !== 'secret' || S.secretView !== 'book') return;
+    if (S.secretStep > 0) showStoryPage(S.secretStep - 1, -1);
+  }
+
+  function leaveSecret(silent = false) {
+    if (S.mode !== 'secret') return;
+    S.runId++;
+    S.secretStep = 0;
+    $('secretZoom').classList.remove('show');
+    $('secretFinale').classList.remove('show');
+    $('sbBookWrap').classList.remove('show');
+    $('secretStage').classList.remove('show', 'instant');
+    Sound.setTheme('christmas');
+    StorybookBg.close(silent);
+    S.mode = 'play';
+    document.body.classList.remove('secret-mode');
+    if (!silent) Sound.chime();
+    updateUI();
+  }
 
   async function leaveFinale(run) {
     Say.clearFinale();
@@ -273,9 +503,10 @@ const Director = (() => {
   }
 
   async function trigger(id) {
-    if (S.mode === 'intro' || S.busy) return false;
-    if (id !== 'secret' && !SCRIPTS[id]) return false;
-    if (id === 'secret' && !secretOn()) return false;
+    if (S.mode === 'intro') return false;
+    if (id === 'secret') return secretOn() ? openSecretPrompt() : false;
+    if (S.mode === 'secret' || S.promptOpen || S.busy) return false;
+    if (!SCRIPTS[id]) return false;
     S.busy = true;
     updateUI();
     const run = runner();
@@ -283,7 +514,7 @@ const Director = (() => {
       if (S.mode === 'finale') await leaveFinale(run);
       if (id !== 'tree' && World.tree.progress < 1) await growTree(run, true);
       await SCRIPTS[id](run, chapter(id) || {});
-      if (id !== 'secret') S.done.add(id);
+      S.done.add(id);
     } catch (e) {
       if (!(e instanceof Cancel)) console.error(e);
     } finally {
@@ -294,34 +525,47 @@ const Director = (() => {
 
   /* ---------------- input ---------------- */
   function acceptMs(g) {
-    if (S.mode === 'intro' || S.busy) return 0;
-    if (S.mode === 'finale') return g === 'open' ? SET.holdMs : 0;
+    if (S.mode === 'intro' || S.mode === 'secret' || S.promptOpen || S.busy) return 0;
+    if (S.mode === 'finale') {
+      if (g === 'open') return SET.holdMs;
+      if (secretOn() && g === C.secret.gesture) return SET.holdMs * 1.5;
+      return 0;
+    }
     const ch = byGesture(g);
     if (ch) return S.done.has(ch.id) ? SET.holdMs * 2 : SET.holdMs;
     if (secretOn() && g === C.secret.gesture) return SET.holdMs * 1.5;
     return 0;
   }
   function onGesture(g) {
-    if (S.mode === 'finale') { if (g === 'open') trigger('tree'); return; }
+    if (S.mode === 'secret' || S.promptOpen) return;
+    if (S.mode === 'finale') {
+      if (g === 'open') trigger('tree');
+      else if (secretOn() && g === C.secret.gesture) openSecretPrompt();
+      return;
+    }
     const ch = byGesture(g);
     if (ch) trigger(ch.id);
-    else if (secretOn() && g === C.secret.gesture) trigger('secret');
+    else if (secretOn() && g === C.secret.gesture) openSecretPrompt();
   }
 
   // tap / → : skip the current pause, or play the next chapter
   function next() {
-    if (S.mode === 'intro') return;
+    if (S.mode === 'intro' || S.promptOpen) return;
+    if (S.mode === 'secret') { advanceSecret(); return; }
     if (S.busy) { if (S.skipFn) S.skipFn(); return; }
     if (S.mode === 'finale') { trigger('tree'); return; }
     const n = nextChapter();
     trigger(n ? n.id : 'heart');
   }
   function playIndex(i) {
+    if (S.mode === 'secret' || S.promptOpen) return;
     const ch = C.chapters[i];
     if (ch) trigger(ch.id);
   }
 
   function reset() {
+    closeSecretPrompt();
+    if (S.mode === 'secret') leaveSecret(true);
     S.runId++;
     S.busy = false;
     S.skipFn = null;
@@ -386,6 +630,66 @@ const Director = (() => {
     $('helpList').innerHTML = C.chapters
       .map((ch, i) => `<li><span class="em">${EMOJI[ch.gesture] || '✦'}</span><b>${U.esc(NAMES[ch.gesture] || ch.gesture)}</b><span>${U.esc(ch.hint || '')}</span><kbd>${i + 1}</kbd></li>`)
       .join('');
+
+    // wire Charl's secret prompt, storybook pages & full illustrated letter controls
+    $('secretPrompt').addEventListener('submit', submitSecretPrompt);
+    $('spClose').addEventListener('click', closeSecretPrompt);
+    $('scPrev').addEventListener('click', prevSecret);
+    $('scNext').addEventListener('click', advanceSecret);
+    $('sbTabBook').addEventListener('click', () => showStoryPage(Math.min(S.secretStep, Math.max(0, secretPages().length - 1)), -1));
+    $('sbTabLetter').addEventListener('click', () => showFullLetter(false));
+    $('scReplay').addEventListener('click', () => showStoryPage(0, -1));
+    $('scReturn').addEventListener('click', () => leaveSecret(false));
+    $('scReturnTop').addEventListener('click', () => leaveSecret(false));
+    $('secretZoom').addEventListener('click', () => $('secretZoom').classList.remove('show'));
+  }
+
+  function buildFullLetterDOM() {
+    const s = C.secret || {};
+    $('flTitle').textContent = s.title || 'For My Sweet Charl';
+    $('flSub').textContent = s.subtitle || 'We Have All the Time in the World';
+    const so = s.signOff != null ? String(s.signOff).trim() : 'From the person who loves you so much,';
+    $('flSignOff').textContent = so;
+    $('flSignOff').style.display = so ? '' : 'none';
+    $('flSig').textContent = s.signature || C.from;
+
+    const rows = $('sfBody');
+    rows.innerHTML = '';
+    secretPages().forEach((pg, i) => {
+      const row = document.createElement('div');
+      row.className = 'fl-row' + (i % 2 === 1 ? ' flip' : '');
+
+      const picCol = document.createElement('div');
+      picCol.className = 'fl-pic';
+      const pol = document.createElement('div');
+      pol.className = 'sb-polaroid';
+      pol.style.setProperty('--tilt', i % 2 === 0 ? '-1.8deg' : '1.8deg');
+      pol.innerHTML = `
+        <span class="sb-corner tl"></span><span class="sb-corner tr"></span>
+        <span class="sb-corner bl"></span><span class="sb-corner br"></span>
+      `;
+      const box = document.createElement('div');
+      box.className = 'sb-pic-box';
+      fillPictureBox(box, pg, i);
+      const cap = document.createElement('p');
+      cap.className = 'sb-pic-cap';
+      cap.textContent = pg.caption || `Memory ${ROMAN[i] || i + 1}`;
+      pol.appendChild(box);
+      pol.appendChild(cap);
+      picCol.appendChild(pol);
+
+      const txtCol = document.createElement('div');
+      txtCol.className = 'fl-text';
+      String(pg.text || '').split(/\n+/).map((x) => x.trim()).filter(Boolean).forEach((para) => {
+        const p = document.createElement('p');
+        p.textContent = para;
+        txtCol.appendChild(p);
+      });
+
+      row.appendChild(picCol);
+      row.appendChild(txtCol);
+      rows.appendChild(row);
+    });
   }
 
   function placeholderPhoto() {
@@ -436,6 +740,7 @@ const Director = (() => {
     Hands.setAccept(acceptMs);
     Hands.onGesture(onGesture);
     await loadPhoto();
+    buildFullLetterDOM();
     const im = $('photo').querySelector('img');
     im.src = Photo.url;
     im.alt = `The ${C.family}`;
@@ -567,6 +872,31 @@ const Director = (() => {
     World.wish.start(at);
   }
 
+  // for testing: ?secret=prompt opens the "For Charl" prompt, ?secret=1..5 jumps to Storybook Page 1..5,
+  // and ?secret=letter opens the full illustrated romantic letter
+  function previewSecret(stage) {
+    if (!secretOn()) return;
+    if (S.mode === 'intro') begin(false);
+    Tween.killAll();
+    Titles.clear();
+    const snowIdx = C.chapters.findIndex((c) => c.id === 'snow');
+    prepare(snowIdx >= 0 ? snowIdx + 1 : 4, true);
+    $('start').style.display = 'none';
+    if (stage === 'prompt') {
+      $('secretPrompt').classList.add('instant');
+      openSecretPrompt();
+      return;
+    }
+    $('secretStage').classList.add('instant');
+    const pages = secretPages();
+    if (stage === 'letter' || stage === 'finale' || Number(stage) > pages.length) {
+      startSecret(pages.length, true);
+      return;
+    }
+    const idx = U.clamp((Number(stage) || 1) - 1, 0, Math.max(0, pages.length - 1));
+    startSecret(idx, true);
+  }
+
   function relayout() {
     if (S.mode !== 'finale') return;
     const L = finaleLayout();
@@ -576,8 +906,17 @@ const Director = (() => {
     $('signature').style.top = `${Math.round(L.sigTop)}px`;
   }
 
+  function onEscape() {
+    if ($('secretZoom').classList.contains('show')) { $('secretZoom').classList.remove('show'); return true; }
+    if (S.promptOpen) { closeSecretPrompt(); return true; }
+    if (S.mode === 'secret') { leaveSecret(false); return true; }
+    return false;
+  }
+
   return {
-    S, SET, EMOJI, init, begin, next, trigger, playIndex, reset, relayout, toast, jumpTo, previewBuild, previewGift, previewWish,
+    S, SET, EMOJI, init, begin, next, prevSecret, trigger, playIndex, reset, relayout, toast, jumpTo,
+    previewBuild, previewGift, previewWish, previewSecret,
+    openSecretPrompt, closeSecretPrompt, leaveSecret, onEscape,
     get mode() { return S.mode; },
   };
 })();

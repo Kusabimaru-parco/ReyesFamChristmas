@@ -268,13 +268,19 @@ const World = (() => {
   function drawTree(rd) {
     const p = tree.progress;
     if (p <= 0 || tree.alpha <= 0.01) return;
-    const lp = lights.progress * lights.alpha, sa = snow.accum, glow = tree.glow;
+    const lp = lights.progress * lights.alpha, sa = snow.accum, glow = tree.glow, dk = dream.k;
     const building = p < 1, shim = shimAt(p), tick = (time * 16) | 0;
     for (const q of tree.pts) {
       if (q.bk > p) continue;
       if (!project(q.x, q.y, q.z)) continue;
       let lum = shade(q.nx, q.ny, q.nz) * fog(PZ) * q.ao * 1.5;
       let r = q.r, g = q.g, b = q.b, zb = 0, gl = 0;
+      if (dk > 0.01) {
+        const w = dk * 0.62, m = 0.5 + 0.5 * Math.sin(q.y * 1.7 + q.ph * 0.4);
+        r = lerp(r, lerp(185, 255, m), w);
+        g = lerp(g, lerp(128, 143, m), w);
+        b = lerp(b, lerp(255, 195, m), w);
+      }
       if (lp > 0 && q.band > 0 && q.bt <= lights.progress) {
         const w = q.band * (0.65 + 0.35 * Math.sin(time * 2.2 + q.ph)) * lp;
         r = lerp(r, q.tr, w); g = lerp(g, q.tg, w); b = lerp(b, q.tb, w);
@@ -479,7 +485,7 @@ const World = (() => {
   }
   function drawFloor(rd) {
     if (floor.reveal <= 0 || floor.alpha <= 0.01) return;
-    const lim = floor.reveal * 4.2, sa = snow.accum;
+    const lim = floor.reveal * 4.2, sa = snow.accum, dk = dream.k;
     for (const p of floor.pts) {
       if (p.R > lim) continue;
       if (!project(p.x, 0, p.z)) continue;
@@ -491,6 +497,9 @@ const World = (() => {
         r = lerp(r, 235, w); g = lerp(g, 242, w); b = lerp(b, 255, w);
         k = lerp(k, Math.max(k, 0.5 * floor.alpha * edge), w);
         if (w > 0.5 && p.b < 0.3) gl = G('*');
+      }
+      if (dk > 0.01) {
+        r = lerp(r, 218, dk * 0.55); g = lerp(g, 148, dk * 0.55); b = lerp(b, 245, dk * 0.62);
       }
       k *= DIM;
       rd.plot(PX, PY, PZ + 0.3, gl, r * k, g * k, b * k);
@@ -585,30 +594,38 @@ const World = (() => {
   }
 
   /* ---------- snow ---------- */
-  const snow = { flakes: [], amount: 0, accum: 0, alpha: 1 };
+  const snow = { flakes: [], amount: 0, accum: 0, alpha: 1, speed: 1 };
+  const dream = { k: 0 }; // 1 = Charl's "time stands still" rose-lavender palette
   function buildSnow() {
     for (let i = 0; i < 700; i++) snow.flakes.push({ x: rand(-6, 6), y: rand(-0.2, 7), z: rand(-6, 5.5), vy: rand(0.25, 0.6), ph: rand(0, TAU), sw: rand(0.05, 0.25) });
   }
   function updateSnow(dt) {
     const n = (snow.amount * snow.flakes.length) | 0;
+    const sdt = dt * snow.speed;
     for (let i = 0; i < n; i++) {
       const f = snow.flakes[i];
-      f.y -= f.vy * dt;
-      f.x += Math.sin(time * 0.7 + f.ph) * f.sw * dt;
+      f.y -= f.vy * sdt;
+      f.x += Math.sin(time * 0.7 + f.ph) * f.sw * (0.25 + 0.75 * snow.speed) * dt;
       if (f.y < -0.05) { f.y = rand(6, 7); f.x = rand(-6, 6); f.z = rand(-6, 5.5); }
     }
-    snow.accum = Math.min(1, snow.accum + snow.amount * dt * 0.025);
+    snow.accum = Math.min(1, snow.accum + snow.amount * sdt * 0.025);
   }
   function drawSnow(rd) {
     const n = (snow.amount * snow.flakes.length) | 0;
     if (!n || snow.alpha <= 0.01) return;
+    const dk = dream.k;
     for (let i = 0; i < n; i++) {
       const f = snow.flakes[i];
       if (!project(f.x, f.y, f.z)) continue;
       const d = PZ;
       const gl = d < 6 ? G('❄') : d < 8.5 ? G('*') : d < 11 ? G('+') : G('.');
-      const k = clamp(1.4 - d * 0.075, 0.25, 1) * snow.alpha * DIM;
-      rd.plot(PX, PY, PZ, gl, 225 * k, 235 * k, 255 * k);
+      const tw = dk > 0.01 ? 0.78 + 0.28 * Math.sin(time * 1.8 + f.ph) : 1;
+      const k = clamp(1.4 - d * 0.075, 0.25, 1) * snow.alpha * lerp(DIM, Math.max(DIM, 0.85), dk) * tw;
+      const m = i & 1;
+      const sr = dk > 0.01 ? lerp(225, m ? 255 : 212, dk * 0.72) : 225;
+      const sg = dk > 0.01 ? lerp(235, m ? 168 : 165, dk * 0.65) : 235;
+      const sb = dk > 0.01 ? lerp(255, m ? 208 : 255, dk * 0.72) : 255;
+      rd.plot(PX, PY, PZ, gl, sr * k, sg * k, sb * k);
     }
   }
 
@@ -1401,19 +1418,26 @@ const World = (() => {
        2.2–3.0  first ripple sharpens it to 2×2 blocks
        3.0–3.9  second ripple sharpens to full detail; colour bleeds in from gold to true colour
        reveal() a bright scan line wipes top → bottom, the real photo appears above it        */
-  const mosaic = { cells: [], on: false, t: 0, alpha: 1, revealAt: -1, rect: null, ox: 0, oy: 0 };
+  const mosaic = { cells: [], on: false, t: 0, alpha: 1, revealAt: -1, rect: null, ox: 0, oy: 0, tint: 'gold', wipeDur: 2.4 };
   const M_WIPE = 2.4;
   const glyphFor = (R, Gc, B) => {
     const L = (0.2126 * R + 0.7152 * Gc + 0.0722 * B) / 255;
     return PHOTO[Math.round(Math.pow(L, 0.75) * (PHOTO.length - 1))] || PHOTO[1];
   };
-  const goldOf = (c) => {
+  const goldOf = (c, rose) => {
     const L = Math.min(1, ((0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255) * 1.15 + 0.08);
-    return [255 * L, 212 * L, 150 * L];
+    return rose ? [246 * L, 162 * L, 236 * L] : [255 * L, 212 * L, 150 * L];
   };
-  function mosaicBegin(rect, img, rd = RD) {
+  function mosaicBegin(rect, img, opts) {
+    const rd = opts && opts.cw ? opts : RD;
+    const o = opts && !opts.cw ? opts : {};
+    const fast = o.fast ? 0.62 : 1;
     mosaic.cells = []; mosaic.t = 0; mosaic.alpha = 1; mosaic.on = true; mosaic.revealAt = -1;
-    mosaic.rect = rect; mosaic.ox = W / 2; mosaic.oy = H * 0.5;
+    mosaic.rect = rect;
+    mosaic.tint = o.tint || 'gold';
+    mosaic.wipeDur = o.wipeDur || M_WIPE;
+    mosaic.ox = o.ox != null ? o.ox : W / 2;
+    mosaic.oy = o.oy != null ? o.oy : H * 0.5;
     let data = null, sw = 1, sh = 1;
     try {
       const cv = document.createElement('canvas');
@@ -1438,17 +1462,17 @@ const World = (() => {
           R = data[i]; Gc = data[i + 1]; B = data[i + 2];
         } else {
           const v = 0.45 + 0.3 * Math.sin(x * 0.02) * Math.cos(y * 0.03);
-          R = 240 * v; Gc = 200 * v; B = 130 * v;
+          R = 240 * v; Gc = (mosaic.tint === 'rose' ? 165 : 200) * v; B = (mosaic.tint === 'rose' ? 230 : 130) * v;
         }
         const dd = Math.hypot(x - mx, (y - my) * 1.2) / maxD;
         const s = ((c - c0) + (r - r0)) / span; // diagonal ripple position 0..1
         mosaic.cells.push({
           x, y, lc: c - c0, lr: r - r0, c: [R, Gc, B], g: glyphFor(R, Gc, B),
-          d: dd * 1.25 + Math.random() * 0.25, // landing delay
-          sx: rand(-1, 1), sy: rand(-1, 1),    // flight curve
-          t2: 2.2 + s * 0.7 + Math.random() * 0.08, // switch to 2×2
-          t1: 3.0 + s * 0.8 + Math.random() * 0.08, // switch to full detail
-          tc: 2.9 + s * 0.9,                        // colour starts bleeding in
+          d: (dd * 1.25 + Math.random() * 0.25) * fast, // landing delay
+          sx: rand(-1, 1), sy: rand(-1, 1),             // flight curve
+          t2: (2.2 + s * 0.7 + Math.random() * 0.08) * fast, // switch to 2×2
+          t1: (3.0 + s * 0.8 + Math.random() * 0.08) * fast, // switch to full detail
+          tc: (2.9 + s * 0.9) * fast,                        // colour starts bleeding in
         });
       }
     }
@@ -1471,12 +1495,12 @@ const World = (() => {
   function mosaicReveal() { if (mosaic.on && mosaic.revealAt < 0) mosaic.revealAt = mosaic.t; }
   function drawMosaic(rd) {
     if (!mosaic.on || mosaic.alpha <= 0.01) return;
-    const t = mosaic.t, R = mosaic.rect;
+    const t = mosaic.t, R = mosaic.rect, rose = mosaic.tint === 'rose', wipeDur = mosaic.wipeDur || M_WIPE;
     let lineY = -1e9;
     if (mosaic.revealAt >= 0) {
-      const w = U.ease.inOut(clamp((t - mosaic.revealAt) / M_WIPE, 0, 1));
+      const w = U.ease.inOut(clamp((t - mosaic.revealAt) / wipeDur, 0, 1));
       lineY = R.y + w * R.h;
-      if (t - mosaic.revealAt > M_WIPE + 0.4) { mosaic.on = false; return; }
+      if (t - mosaic.revealAt > wipeDur + 0.4) { mosaic.on = false; return; }
     }
     const band = rd.ch * 2.2;
     for (const m of mosaic.cells) {
@@ -1489,8 +1513,8 @@ const World = (() => {
         x = lerp(mosaic.ox, m.x, f) + m.sx * bend;
         y = lerp(mosaic.oy, m.y, f) + m.sy * bend;
         g = CODE[(Math.random() * CODE.length) | 0];
-        const gc = goldOf(m.c4);
-        col = [lerp(255, gc[0], f), lerp(245, gc[1], f), lerp(215, gc[2], f)];
+        const gc = goldOf(m.c4, rose);
+        col = [lerp(255, gc[0], f), lerp(rose ? 215 : 245, gc[1], f), lerp(rose ? 245 : 215, gc[2], f)];
         k = 0.5 + f * 0.9; z = 0.9;
       } else {
         // which level of detail, with a short scramble flash on each switch
@@ -1499,7 +1523,7 @@ const World = (() => {
         else if (t < m.t1) { src = m.c2; gl = m.g2; flash = t - m.t2; }
         else { src = m.c; gl = m.g; flash = t - m.t1; }
         const sat = clamp((t - m.tc) / 1.1, 0, 1);
-        const gc = goldOf(src);
+        const gc = goldOf(src, rose);
         col = [lerp(gc[0], src[0], sat), lerp(gc[1], src[1], sat), lerp(gc[2], src[2], sat)];
         g = gl;
         if (flash > 0 && flash < 0.14) { g = CODE[(Math.random() * CODE.length) | 0]; k = 1.6; }
@@ -1511,7 +1535,7 @@ const World = (() => {
         if (dy < 0) { k *= Math.max(0, 1 + dy / (rd.ch * 1.5)); if (k <= 0.01) continue; }
         else if (dy < band) {
           const h = 1 - dy / band;
-          col = [lerp(col[0], 255, h), lerp(col[1], 236, h), lerp(col[2], 190, h)];
+          col = [lerp(col[0], 255, h), lerp(col[1], rose ? 198 : 236, h), lerp(col[2], rose ? 240 : 190, h)];
           k *= 1 + h * 1.4;
           if (h > 0.55) g = CODE[(Math.random() * CODE.length) | 0];
         }
@@ -1522,18 +1546,34 @@ const World = (() => {
   }
 
   /* ---------- floating hearts (the secret message) ---------- */
-  const hearts = { list: [] };
-  function emitHearts(n) {
-    for (let i = 0; i < n; i++) hearts.list.push({ x: rand(0.05, 0.95) * W, y: H + rand(0, H * 0.6), vy: rand(50, 140), ph: rand(0, TAU), life: 0, max: rand(5, 8) });
+  const hearts = { list: [], ambient: 0, acc: 0 };
+  function emitHearts(n, slow) {
+    for (let i = 0; i < n; i++) {
+      const side = slow && Math.random() < 0.72;
+      const x = side ? (Math.random() < 0.5 ? rand(0.03, 0.22) : rand(0.78, 0.97)) * W : rand(0.05, 0.95) * W;
+      hearts.list.push({
+        x, y: H + rand(0, slow ? 40 : H * 0.6),
+        vy: slow ? rand(18, 42) : rand(50, 140),
+        ph: rand(0, TAU), life: 0, max: slow ? rand(8, 13) : rand(5, 8),
+        lav: Math.random() < 0.45, sp: slow && Math.random() < 0.22,
+        z: slow ? 1.4 : 0.3,
+      });
+    }
   }
   function drawHearts(rd, dt) {
+    if (hearts.ambient > 0.01 && hearts.list.length < 48) {
+      hearts.acc += dt * 3.2 * hearts.ambient;
+      while (hearts.acc >= 1) { hearts.acc -= 1; emitHearts(1, true); }
+    }
     const L = hearts.list;
     for (let i = L.length - 1; i >= 0; i--) {
       const h = L[i];
-      h.life += dt; h.y -= h.vy * dt; h.x += Math.sin(time * 1.5 + h.ph) * 20 * dt;
+      h.life += dt; h.y -= h.vy * dt; h.x += Math.sin(time * 1.3 + h.ph) * 18 * dt;
       if (h.life > h.max || h.y < -20) { L.splice(i, 1); continue; }
-      const k = Math.min(1, h.life) * Math.min(1, h.max - h.life);
-      rd.plot(h.x, h.y, 0.3, G('♥'), 255 * k, 120 * k, 160 * k);
+      const k = Math.min(1, h.life * 0.8) * Math.min(1, (h.max - h.life) * 0.7);
+      const gl = h.sp ? G('✦') : G('♥');
+      const r = h.lav ? 196 : 255, g = h.lav ? 148 : 132, b = h.lav ? 255 : 178;
+      rd.plot(h.x, h.y, h.z || 0.3, gl, r * k, g * k, b * k);
     }
   }
 
@@ -1546,9 +1586,12 @@ const World = (() => {
     for (let i = 0; i < n; i++) stars.push({ c: (Math.random() * rd.cols) | 0, r: (Math.random() * rd.rows) | 0, g: U.pick(SG), b: rand(0.25, 0.85), ph: rand(0, TAU), sp: rand(0.6, 2.2), tint: Math.random() });
   }
   function drawStars(rd) {
+    const dk = dream.k;
     for (const s of stars) {
       const tw = s.b * (0.55 + 0.45 * Math.sin(time * s.sp + s.ph));
-      rd.plotCell(s.c, s.r, 1e6, s.g, (200 + 40 * s.tint) * tw, (210 + 30 * s.tint) * tw, 255 * tw);
+      const sr = lerp(200 + 40 * s.tint, 245, dk * 0.55);
+      const sg = lerp(210 + 30 * s.tint, 175 + 40 * s.tint, dk * 0.55);
+      rd.plotCell(s.c, s.r, 1e6, s.g, sr * tw, sg * tw, 255 * tw);
     }
   }
   const shoot = { t: -1, next: 7, x: 0, y: 0, vx: 0, vy: 0 };
@@ -1607,7 +1650,7 @@ const World = (() => {
     }
     updateWish(dt); // the wish drives the camera while it plays
     if (cam.focusYaw != null) cam.yaw += (cam.focusYaw - cam.yaw) * (1 - Math.exp(-dt * 2.4));
-    else if (cam.auto && settings.autoRotate) cam.yaw += cam.autoSpeed * dt;
+    else if (cam.auto && settings.autoRotate) cam.yaw += cam.autoSpeed * lerp(1, 0.2, dream.k) * dt;
     const ht = hand.vis ? (hand.x - 0.5) * 2.4 * (cam.focusYaw != null ? 0.25 : 1) : 0;
     cam.handYaw += (ht - cam.handYaw) * (1 - Math.exp(-dt * 3));
     const yaw = cam.yaw + cam.handYaw;
@@ -1648,13 +1691,14 @@ const World = (() => {
     tree.progress = 0; tree.alpha = 1; tree.glow = 0; tree.cine = 0;
     star.on = 0; star.alpha = 1;
     lights.progress = 0; lights.alpha = 1;
-    snow.amount = 0; snow.accum = 0; snow.alpha = 1;
+    snow.amount = 0; snow.accum = 0; snow.alpha = 1; snow.speed = 1;
+    dream.k = 0;
     wish.on = false;
     gifts.alpha = 1; gifts.focus = -1; gifts.freeze = false; spot.k = 0;
     gifts.list.forEach((g) => { g.shown = false; g.drop = 1; g.glow = 0; g.rt = -1; g.plan = null; g.ci = 0; g.settle = 0; });
     heart.on = false; heart.parts = [];
     mosaic.on = false; mosaic.cells = [];
-    hearts.list = [];
+    hearts.list = []; hearts.ambient = 0; hearts.acc = 0;
     floor.reveal = 0; floor.alpha = 1;
     seed.alpha = 1;
     Object.assign(cam, HOME, { auto: true, focusYaw: null });
@@ -1666,10 +1710,10 @@ const World = (() => {
   }
 
   return {
-    TREE_H, HOME, cam, floor, seed, tree, star, lights, snow, gifts, spot, build: B,
+    TREE_H, HOME, cam, floor, seed, tree, star, lights, snow, dream, gifts, spot, build: B,
     heart: { begin: heartBegin, burst: () => { heart.burstAt = heart.t; }, reset: () => { heart.on = false; heart.parts = []; } },
     mosaic: Object.assign(mosaic, { begin: mosaicBegin, reveal: mosaicReveal, stop: () => { mosaic.on = false; mosaic.cells = []; } }),
-    hearts: { emit: emitHearts },
+    hearts: Object.assign(hearts, { emit: emitHearts }),
     wish: { start: wishStart, finish: wishFinish, get on() { return wish.on; } },
     flash: () => { tree.glow = 1; },
     init, resize, update, draw, reset, setHand, drag, focusGift, dropGift,

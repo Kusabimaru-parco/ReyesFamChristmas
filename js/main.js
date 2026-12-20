@@ -5,8 +5,9 @@
    ========================================================= */
 (() => {
   const $ = (id) => document.getElementById(id);
-  const scene = $('scene'), ui = $('ui'), uctx = ui.getContext('2d');
+  const scene = $('scene'), ui = $('ui'), uctx = ui.getContext('2d'), sbCv = $('storybookBg');
   const rd = new Glyphs.Renderer(scene);
+  StorybookBg.attach(sbCv);
   let W = 0, H = 0, dpr = 1;
 
   function resize() {
@@ -17,6 +18,7 @@
     rd.resize(W, H, dpr);
     ui.width = Math.round(W * dpr);
     ui.height = Math.round(H * dpr);
+    StorybookBg.resize(W, H, dpr);
     World.resize(W, H, rd);
     Titles.attach(rd);
     Titles.relayout();
@@ -75,14 +77,22 @@
     Timers.update(dtMs);
     Tween.update(dtMs);
     Hands.tick(now);
-    World.setHand(Hands.state.cursor);
-    World.update(dt, time);
-    Titles.update(dt);
-    rd.clear();
-    World.draw(rd, time);
-    Titles.draw(rd, time);
-    rd.render();
-    drawUI();
+    StorybookBg.update(dt);
+    const fullSb = StorybookBg.active && StorybookBg.S.alpha >= 0.998;
+    if (!fullSb) {
+      World.setHand(Hands.state.cursor);
+      World.update(dt, time);
+      Titles.update(dt);
+      rd.clear();
+      World.draw(rd, time);
+      Titles.draw(rd, time);
+      rd.render();
+      drawUI();
+    } else {
+      uctx.clearRect(0, 0, ui.width, ui.height);
+    }
+    if (StorybookBg.active) StorybookBg.draw();
+    else if (sbCv && sbCv.width) sbCv.getContext('2d').clearRect(0, 0, sbCv.width, sbCv.height);
     frames++;
     fpsT += dtMs;
     if (fpsT >= 500) {
@@ -103,6 +113,7 @@
     if (p.has('build')) Director.previewBuild(Number(p.get('build')) || 0);
     else if (p.has('gift')) Director.previewGift(Number(p.get('gift')) || 0, !p.has('at') ? null : p.get('at') === 'end' ? Infinity : Number(p.get('at')) || 0);
     else if (p.has('wish')) Director.previewWish(Number(p.get('wish')) || 0);
+    else if (p.has('secret')) Director.previewSecret(p.get('secret') || 'prompt');
     else if (p.get('scene')) Director.jumpTo(p.get('scene'));
   });
 
@@ -150,8 +161,30 @@
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key;
+    const inField = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
+    if (inField) {
+      if (k === 'Escape') { e.preventDefault(); Director.onEscape(); }
+      return;
+    }
     if (Director.mode === 'intro') {
       if (k === 'Enter' || k === ' ') { e.preventDefault(); Director.begin(true); }
+      return;
+    }
+    if (k === 'Escape') {
+      if (help.classList.contains('show')) toggleHelp(false);
+      else Director.onEscape();
+      return;
+    }
+    if (Director.S.promptOpen) return;
+    if (Director.mode === 'secret') {
+      const onBook = Director.S.secretView === 'book';
+      const onBtn = e.target && /^(BUTTON|A)$/.test(e.target.tagName);
+      if (onBook && (k === 'ArrowRight' || (!onBtn && (k === ' ' || k === 'Enter')))) { e.preventDefault(); Director.next(); }
+      else if (onBook && k === 'ArrowLeft') { e.preventDefault(); Director.prevSecret(); }
+      else if (k === 'm' || k === 'M') toggleSound();
+      else if (k === 'f' || k === 'F') toggleFull();
+      else if (k === 'h' || k === 'H' || k === '?') toggleHelp();
+      else if (k === 'd' || k === 'D') dbg.classList.toggle('show');
       return;
     }
     if (k === 'ArrowRight' || k === ' ' || k === 'Enter') { e.preventDefault(); Director.next(); }
@@ -161,7 +194,6 @@
     else if (k === 'm' || k === 'M') toggleSound();
     else if (k === 'f' || k === 'F') toggleFull();
     else if (k === 'h' || k === 'H' || k === '?') toggleHelp();
-    else if (k === 'Escape') toggleHelp(false);
     else if (k === 'd' || k === 'D') dbg.classList.toggle('show');
     else if (k === 'c' || k === 'C') $('cam').classList.toggle('hidden');
   });
